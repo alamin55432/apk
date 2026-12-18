@@ -158,6 +158,15 @@
 </head>
 <body class="bg-white text-neutral-900 antialiased min-h-screen">
 
+    <div id="appBootLoader" style="position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity 0.35s ease;">
+        <div style="font-size:28px;font-weight:800;letter-spacing:-0.02em;background:linear-gradient(135deg,#10b981,#059669,#047857);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">বৈঠকখানা</div>
+        <div style="display:flex;align-items:center;gap:8px;color:#525252;font-size:13px;font-weight:600;">
+            <span style="width:14px;height:14px;border:2px solid #d1fae5;border-top-color:#059669;border-radius:9999px;display:inline-block;animation:bkBootSpin 0.8s linear infinite;"></span>
+            <span>লোড হচ্ছে...</span>
+        </div>
+        <style>@keyframes bkBootSpin{to{transform:rotate(360deg)}}</style>
+    </div>
+
     <div id="app" class="min-h-screen flex flex-col"></div>
     <div id="tvDock" style="position:absolute;display:none;z-index:30;top:0;left:0" class="rounded-2xl overflow-hidden bg-black"></div>
 
@@ -712,7 +721,7 @@
             activeBookViewer: null,
             flashcardIdx: 0,
             flashcardFlipped: false,
-            flashcardMode: 'iman_amol',
+            flashcardMode: 'pathkram',
             selectedImanIdx: null,
             selectedMuamalatIdx: null,
             selectedPathkramIdx: 0,
@@ -2151,11 +2160,13 @@
 
         // ---------- ৭. সর্বশেষ সংবাদ ----------
         const NEWS_SOURCES = [
-            { name: 'সংবাদ ১', rss: 'https://rss.app/feeds/AzwSkwalP5vGVroJ.xml' },
-            { name: 'সংবাদ ২', rss: 'https://rss.app/feeds/hGJLGYwBWdMNiGh2.xml' },
-            { name: 'সংবাদ ৩', rss: 'https://rss.app/feeds/TiaTp1rI7NI1FRhi.xml' },
-            { name: 'সংবাদ ৪', rss: 'https://rss.app/feeds/d1beWEI7kJQ5bXkQ.xml' },
-            { name: 'সংবাদ ৫', rss: 'https://rss.app/feeds/KP6v8deSrCVkoDeL.xml' }
+            { name: 'প্রথম আলো', rss: 'https://www.prothomalo.com/feed' },
+            { name: 'বিবিসি বাংলা', rss: 'https://feeds.bbci.co.uk/bengali/rss.xml' },
+            { name: 'যুগান্তর', rss: 'https://www.jugantor.com/feed/rss.xml' },
+            { name: 'কালের কণ্ঠ', rss: 'https://www.kalerkantho.com/rss.xml' },
+            { name: 'বাংলা ট্রিবিউন', rss: 'https://www.banglatribune.com/feed' },
+            { name: 'ইত্তেফাক', rss: 'https://www.ittefaq.com.bd/feed' },
+            { name: 'বিডিনিউজ২৪', rss: 'https://bangla.bdnews24.com/?widgetName=rssfeed&widgetId=1150&getXmlFeed=true' }
         ];
 
         // শুধু দেশ-বিদেশ ও খেলাধুলা; বিনোদন/লাইফস্টাইল সংবাদ বাদ
@@ -2304,11 +2315,12 @@
                 }
                 const getNewsPriority = item => {
                     const s = (String(item.source || '') + ' ' + String(item.link || '')).toLowerCase();
-                    if (/amardesh|আমার\s*দেশ/.test(s)) return 1;
+                    if (/prothomalo|প্রথম\s*আলো/.test(s)) return 1;
                     if (/bbc|বিবিসি/.test(s)) return 2;
-                    if (/prothomalo|প্রথম\s*আলো/.test(s)) return 3;
-                    if (/nayadiganta|নয়া\s*দিগন্ত|নয়া\s*দিগন্ত/.test(s)) return 4;
-                    if (/jugantor|যুগান্তর/.test(s)) return 5;
+                    if (/jugantor|যুগান্তর/.test(s)) return 3;
+                    if (/kalerkantho|কালের\s*কণ্ঠ/.test(s)) return 4;
+                    if (/banglatribune|বাংলা\s*ট্রিবিউন/.test(s)) return 5;
+                    if (/ittefaq|ইত্তেফাক|bdnews24|বিডিনিউজ/.test(s)) return 5;
                     return 6;
                 };
                 all = all
@@ -2385,7 +2397,7 @@
                     window.__pendingNewsCloudSave = true;
                 }
                 render();
-                if (force) showToast('সর্বশেষ সংবাদ আপডেট হয়েছে!');
+                // silent news update
                 return true;
             } catch (e) {
                 return false;
@@ -2812,7 +2824,7 @@
                     synced.stories = JSON.stringify(fixedStories);
                 }).catch(() => {});
                 render();
-                if (force) showToast('কুরআন, হাদিস ও বই আপডেট হয়েছে!');
+                // silent quran/hadith/books update
                 return true;
             } catch (e) {
                 return false;
@@ -2823,7 +2835,7 @@
 
         async function refreshKobitaFromEditor() {
             if (!state.currentUser?.isEditor) return;
-            showToast('কবিতা আপডেট হচ্ছে...');
+            // silent poem update start
             const feedList = await fetchSelectedPoetsKobitaFromRss().catch(() => []);
             const list = mergeSelectedKobitaLists(feedList.length ? feedList : getSelectedPoetsKobitaList());
             const curTitle = fixedStories[3]?.text || '';
@@ -2841,7 +2853,7 @@
             delete fixedStories[3].mode;
             saveLocalStoriesCache();
             await pushStoriesToCloud({ otherUpdatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-            showToast(`নতুন কবিতা আপডেট হয়েছে: ${item.title}`);
+            // silent poem update done
             render();
         }
 
@@ -9493,8 +9505,8 @@
             return `
                 <header class="bg-white border-b border-neutral-200 fixed top-0 left-0 right-0 z-40">
                     <div class="max-w-3xl mx-auto px-4 py-3 flex justify-between items-center gap-2">
-                        <div class="cursor-pointer flex items-center gap-2.5 min-w-0" onclick="switchView('home')">
-                            <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-base flex-shrink-0">বৈ</span>
+                        <div class="cursor-pointer flex items-center gap-2.5 min-w-0" onclick="openFirstStory()" title="প্রথম স্টোরি দেখুন">
+                            <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-700 text-white flex items-center justify-center font-bold text-xs shadow-sm flex-shrink-0">বৈ</span>
                             <span class="text-xl font-bold text-neutral-900 tracking-tight truncate">বৈঠকখানা</span>
                         </div>
                         <div class="flex items-center space-x-3 sm:space-x-3.5 flex-shrink-0">
@@ -10066,6 +10078,14 @@
             render();
         }
 
+        function openFirstStory() {
+            const firstId = (Array.isArray(fixedStories) && fixedStories[0] && fixedStories[0].id) ? fixedStories[0].id : 'st1';
+            if (state.currentView !== 'home') state.currentView = 'home';
+            state.activeStoryModalId = firstId;
+            render();
+        }
+        window.openFirstStory = openFirstStory;
+
         function closeStoryModal() {
             state.activeStoryModalId = null;
             render();
@@ -10570,8 +10590,8 @@
 
             return `
                 ${renderNavbar()}
-                <main class="max-w-2xl mx-auto px-4 py-5 flex-grow w-full space-y-4">
-                    <div class="clean-card p-4">
+                <main class="max-w-2xl mx-auto px-3 pt-3 pb-2 w-full flex flex-col gap-3 overflow-hidden" style="height:calc(100vh - 61px);height:calc(100dvh - 61px);">
+                    <div class="clean-card p-3 flex-shrink-0">
                         <div class="flex items-center justify-between mb-1.5">
                             <span class="text-xs font-bold text-neutral-800">কথোপকথন</span>
                             ${renderPresenceToggle()}
@@ -10607,8 +10627,8 @@
                     </div>
 
                     ${activeChat && activePartner ? `
-                        <div class="clean-card overflow-hidden border-emerald-200">
-                            <div class="bg-emerald-50/80 px-4 py-3 border-b border-emerald-200 flex items-center justify-between gap-2">
+                        <div class="clean-card overflow-hidden border-emerald-200 flex-1 min-h-0 flex flex-col">
+                            <div class="bg-emerald-50/80 px-3.5 py-2.5 border-b border-emerald-200 flex items-center justify-between gap-2 flex-shrink-0">
                                 <div class="flex items-center gap-2.5 min-w-0">
                                     <div class="relative flex-shrink-0">
                                         <img src="${safeUrl(activePartner.profilePhoto)}" class="w-9 h-9 rounded-full object-cover">
@@ -10627,7 +10647,7 @@
                                 </button>
                             </div>
 
-                            <div class="p-4 space-y-2.5 max-h-80 overflow-y-auto bg-neutral-50">
+                            <div class="p-3.5 space-y-2.5 flex-1 min-h-0 overflow-y-auto bg-neutral-50">
                                 ${(activeChat.messages || []).length === 0 ? '<p class="text-center text-xs text-neutral-400 py-8">বার্তা লিখে কথোপকথন শুরু করুন...</p>' : ''}
                                 ${(activeChat.messages || []).map(m => {
                                     const isMe = m.senderPhone === me;
@@ -10642,7 +10662,7 @@
                                 }).join('')}
                             </div>
 
-                            <form onsubmit="handleSendChatMessage(event, '${esc(activeChat.id)}')" class="p-3 bg-white border-t border-neutral-200 flex gap-2">
+                            <form onsubmit="handleSendChatMessage(event, '${esc(activeChat.id)}')" class="p-2.5 bg-white border-t border-neutral-200 flex items-center gap-2 flex-shrink-0 sticky bottom-0">
                                 <input id="chatMsgInput" type="text" maxlength="1000" placeholder="বার্তা লিখুন..." class="flex-grow px-3.5 py-2 rounded-xl border border-neutral-300 focus:border-emerald-600 focus:outline-none text-xs">
                                 <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold">পাঠান</button>
                             </form>
@@ -12823,7 +12843,7 @@
             }
             const parts = key.split('-').map(Number);
             const daySeed = fcHrs >= 24 ? ((parts[0] || 2026) * 372 + (parts[1] || 1) * 31 + (parts[2] || 1)) : fcSlot;
-            const mode = state.flashcardMode || 'iman_amol';
+            const mode = state.flashcardMode || 'pathkram';
             if (mode === 'bortoman_somossa') {
                 const tIdx = (state.selectedBortomanIdx !== null && state.selectedBortomanIdx !== undefined)
                     ? Math.max(0, Math.min(BORTOMAN_SOMOSSA_TOPICS.length - 1, state.selectedBortomanIdx))
@@ -13244,7 +13264,7 @@
         function selectFlashcardTopic(tIdx) {
             clearFlashcardTimer();
             stopFlashcardVoice();
-            const mode = state.flashcardMode || 'iman_amol';
+            const mode = state.flashcardMode || 'pathkram';
             if (mode === 'muamalat') state.selectedMuamalatIdx = tIdx;
             else if (mode === 'bortoman_somossa') state.selectedBortomanIdx = tIdx;
             else if (SUBMENU_TOPIC_LISTS[mode]) {
@@ -13646,6 +13666,10 @@
                 : (activeBmSub ? sites.filter(s => (s.submenu || '').trim() === activeBmSub) : sites);
 
             const fcRounds = getFlashcardRoundsList();
+            if (!fcRounds.some(fc => fc.id === fcMode)) {
+                fcMode = 'pathkram';
+                state.flashcardMode = 'pathkram';
+            }
             const isPathkram = fcMode === 'pathkram';
             const isTopicFc = fcMode === 'iman_amol' || fcMode === 'muamalat' || fcMode === 'bortoman_somossa' || !!SUBMENU_TOPIC_LISTS[fcMode];
             const fcTopicList = isTopicFc ? (SUBMENU_TOPIC_LISTS[fcMode] ? SUBMENU_TOPIC_LISTS[fcMode] : (fcMode === 'bortoman_somossa' ? BORTOMAN_SOMOSSA_TOPICS : (fcMode === 'muamalat' ? MUAMALAT_TOPICS : IMAN_AMOL_TOPICS))) : [];
@@ -13670,9 +13694,9 @@
                                 <span>${esc(btnLabel)}</span>
                                 <i class="fa-solid fa-chevron-down text-[9px] text-emerald-700 ml-0.5"></i>
                             </button>
-                            <div id="tabSubmenu" onclick="event.stopPropagation()" class="absolute left-0 top-full mt-2 w-56 bg-white text-neutral-800 rounded-2xl shadow-xl py-2 hidden border border-neutral-200 z-50">
+                            <div id="tabSubmenu" onclick="event.stopPropagation()" class="absolute left-0 top-full mt-3 min-w-[220px] w-max max-w-[88vw] bg-white text-neutral-800 rounded-2xl shadow-xl py-2 hidden border border-neutral-200 z-50">
                                 ${fcRounds.map(fc => `
-                                    <button type="button" onclick="selectFlashcardSubmenuItem('${esc(fc.id)}')" class="w-full text-left px-4 py-2 hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${fcMode === fc.id ? 'text-emerald-800 bg-emerald-50' : ''}">${esc(fc.label)}</button>
+                                    <button type="button" onclick="selectFlashcardSubmenuItem('${esc(fc.id)}')" class="w-full text-left px-4 py-2.5 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${fcMode === fc.id ? 'text-emerald-800 bg-emerald-50' : ''}">${esc(fc.label)}</button>
                                 `).join('')}
                             </div>
                         </div>
@@ -13686,11 +13710,11 @@
                                 <span>${esc(btnLabel)}</span>
                                 <i class="fa-solid fa-chevron-down text-[9px] text-emerald-700 ml-0.5"></i>
                             </button>
-                            <div id="tabSubmenu" onclick="event.stopPropagation()" class="absolute left-0 top-full mt-2 w-56 bg-white text-neutral-800 rounded-2xl shadow-xl py-2 hidden border border-neutral-200 z-50">
-                                <button type="button" onclick="selectTabSubmenuValue('bookmarks', '')" class="w-full text-left px-4 py-2 hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${!activeBmSub ? 'text-emerald-800 bg-emerald-50' : ''}">সংরক্ষিত</button>
-                                <button type="button" onclick="selectTabSubmenuValue('bookmarks', '__mine__')" class="w-full text-left px-4 py-2 hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${activeBmSub === '__mine__' ? 'text-emerald-800 bg-emerald-50' : ''}">আমার সংরক্ষিত</button>
+                            <div id="tabSubmenu" onclick="event.stopPropagation()" class="absolute left-0 top-full mt-3 min-w-[220px] w-max max-w-[88vw] bg-white text-neutral-800 rounded-2xl shadow-xl py-2 hidden border border-neutral-200 z-50">
+                                <button type="button" onclick="selectTabSubmenuValue('bookmarks', '')" class="w-full text-left px-4 py-2.5 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${!activeBmSub ? 'text-emerald-800 bg-emerald-50' : ''}">সংরক্ষিত</button>
+                                <button type="button" onclick="selectTabSubmenuValue('bookmarks', '__mine__')" class="w-full text-left px-4 py-2.5 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${activeBmSub === '__mine__' ? 'text-emerald-800 bg-emerald-50' : ''}">আমার সংরক্ষিত</button>
                                 ${bmSubmenus.map(sm => `
-                                    <button type="button" data-sub="${esc(sm)}" onclick="selectTabSubmenuValue('bookmarks', this.dataset.sub)" class="w-full text-left px-4 py-2 hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${activeBmSub === sm ? 'text-emerald-800 bg-emerald-50' : ''}">${esc(sm)}</button>
+                                    <button type="button" data-sub="${esc(sm)}" onclick="selectTabSubmenuValue('bookmarks', this.dataset.sub)" class="w-full text-left px-4 py-2.5 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${activeBmSub === sm ? 'text-emerald-800 bg-emerald-50' : ''}">${esc(sm)}</button>
                                 `).join('')}
                             </div>
                         </div>
@@ -13706,10 +13730,10 @@
                             <span>${esc(btnLabel)}</span>
                             <i class="fa-solid fa-chevron-down text-[9px] text-emerald-700 ml-0.5"></i>
                         </button>
-                        <div id="tabSubmenu" onclick="event.stopPropagation()" class="absolute left-0 top-full mt-2 w-56 bg-white text-neutral-800 rounded-2xl shadow-xl py-2 hidden border border-neutral-200 z-50">
-                            <button type="button" onclick="selectTabSubmenuValue('${tab}', '')" class="w-full text-left px-4 py-2 hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${!activeVal ? 'text-emerald-800 bg-emerald-50' : ''}">${esc(defaultLabel)}</button>
+                        <div id="tabSubmenu" onclick="event.stopPropagation()" class="absolute left-0 top-full mt-3 min-w-[220px] w-max max-w-[88vw] bg-white text-neutral-800 rounded-2xl shadow-xl py-2 hidden border border-neutral-200 z-50">
+                            <button type="button" onclick="selectTabSubmenuValue('${tab}', '')" class="w-full text-left px-4 py-2.5 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${!activeVal ? 'text-emerald-800 bg-emerald-50' : ''}">${esc(defaultLabel)}</button>
                             ${subList.map(sm => `
-                                <button type="button" data-sub="${esc(sm)}" onclick="selectTabSubmenuValue('${tab}', this.dataset.sub)" class="w-full text-left px-4 py-2 hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${activeVal === sm ? 'text-emerald-800 bg-emerald-50' : ''}">${esc(sm)}</button>
+                                <button type="button" data-sub="${esc(sm)}" onclick="selectTabSubmenuValue('${tab}', this.dataset.sub)" class="w-full text-left px-4 py-2.5 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${activeVal === sm ? 'text-emerald-800 bg-emerald-50' : ''}">${esc(sm)}</button>
                             `).join('')}
                         </div>
                     </div>
@@ -13850,7 +13874,7 @@
                                         }).join('') : ''}
                                     </div>
                                 ` : ''}
-                                ${showMyBookmarks ? `
+                                ${(state.currentUser && activeBmSub === '__mine__') ? `
                                     <div class="flex items-center gap-2.5 pt-1">
                                         <button type="button" onclick="openBookmarkActionModal('add')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-200">
                                             <i class="fa-solid fa-plus text-[11px]"></i> যোগ করুন
@@ -13966,11 +13990,18 @@
                                         ${bv.cachedOffline ? '<span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full flex-shrink-0">অফলাইন সেভ</span>' : ''}
                                     </div>
                                     <div class="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
-                                        ${dlHref ? `
+                                        ${isPdf ? `
+                                            <button id="bkPdfSaveBtn" type="button" onclick="window.downloadAndSavePdfOffline('${esc(bv.id)}')" class="${bv.cachedOffline ? 'hidden' : 'inline-flex'} items-center gap-1 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg">
+                                                <i class="fa-solid fa-download text-[10px]"></i> সংরক্ষণ
+                                            </button>
+                                            <button id="bkPdfDeleteBtn" type="button" onclick="window.deleteOfflinePdf('${esc(bv.id)}')" class="${bv.cachedOffline ? 'inline-flex' : 'hidden'} items-center gap-1 text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2.5 py-1 rounded-lg">
+                                                <i class="fa-solid fa-trash-can text-[10px]"></i> মুছুন
+                                            </button>
+                                        ` : (dlHref ? `
                                             <a href="${safeUrl(dlHref)}" download="${esc(bv.fileName || 'book.pdf')}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg">
                                                 <i class="fa-solid fa-download text-[10px]"></i> সংরক্ষণ
                                             </a>
-                                        ` : ''}
+                                        ` : '')}
                                         <button type="button" onclick="closeDriveBookViewer()" class="text-xs text-neutral-500 hover:text-neutral-900 px-2 py-1 rounded-lg border border-neutral-200 bg-white"><i class="fa-solid fa-xmark"></i></button>
                                     </div>
                                 </div>
@@ -13992,8 +14023,18 @@
                                         </div>
                                     </div>
                                     <div id="bkPdfStatus" class="hidden px-4 py-2 text-xs font-medium text-emerald-800 bg-emerald-50 border-b border-emerald-200 text-center"></div>
-                                    <div id="bkPdfCanvasWrap" class="w-full overflow-auto bg-white flex flex-col items-center p-0" style="min-height: 520px; max-height: 78vh;">
-                                        <canvas id="bkPdfCanvas" class="bg-white shadow-sm rounded-sm max-w-full"></canvas>
+                                    <div id="bkPdfCanvasWrap" class="w-full overflow-auto bg-white flex flex-col items-center justify-center p-0" style="min-height: 460px; max-height: 78vh;">
+                                        <div id="bkPdfEmptyState" class="hidden px-6 py-16 text-center space-y-3 max-w-sm">
+                                            <div class="w-14 h-14 mx-auto rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                                <i class="fa-solid fa-download text-xl"></i>
+                                            </div>
+                                            <p class="text-sm font-bold text-neutral-900">বইটি এখনো সংরক্ষিত নেই</p>
+                                            <p class="text-xs text-neutral-600 leading-relaxed">পড়তে চাইলে নিচের বোতামে ক্লিক করে ডাউনলোড ও সংরক্ষণ করুন। সংরক্ষিত হলে অফলাইনেও পড়তে পারবেন।</p>
+                                            <button type="button" onclick="window.downloadAndSavePdfOffline('${esc(bv.id)}')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition">
+                                                <i class="fa-solid fa-download text-[11px]"></i> ডাউনলোড ও সংরক্ষণ করুন
+                                            </button>
+                                        </div>
+                                        <canvas id="bkPdfCanvas" class="hidden bg-white shadow-sm rounded-sm max-w-full"></canvas>
                                         <iframe id="pdfBookIframe" src="" title="${esc(bv.title)}" class="hidden w-full border-0 bg-white block" style="height: 74vh; min-height: 500px;" allow="autoplay; fullscreen"></iframe>
                                     </div>
                                 ` : `
@@ -17291,7 +17332,19 @@
             syncTvDock();
             syncPostMediaLayer();
             wakeTvControls();
+            if (typeof hideAppBootLoader === 'function') setTimeout(hideAppBootLoader, 80);
         }
+
+        function hideAppBootLoader() {
+            const el = document.getElementById('appBootLoader');
+            if (!el || el.dataset.hiding) return;
+            el.dataset.hiding = '1';
+            el.style.opacity = '0';
+            setTimeout(() => { try { el.remove(); } catch (e) {} }, 380);
+        }
+        window.addEventListener('load', () => setTimeout(hideAppBootLoader, 250));
+        setTimeout(hideAppBootLoader, 2200);
+
         window.addEventListener('resize', () => { syncTvDock(); syncPostMediaLayer(); });
         window.addEventListener('scroll', () => {
             if (state.currentView === 'television' && !tvMini) syncTvDock();
@@ -17447,7 +17500,7 @@ gcloud firestore fields ttls update expireAt --collection-group=chats --enable-t
 
     <div id="bk-offline-bar" role="status" aria-live="polite">
         <span id="bk-offline-dot" class="bk-dot offline"></span>
-        <span id="bk-offline-text">সংযোগ বিচ্ছিন্ন · ফোনের সংরক্ষণ থেকে দেখানো হচ্ছে</span>
+        <span id="bk-offline-text">সংযোগ বিচ্ছিন্ন</span>
         <span id="bk-pending-badge" style="display:none;background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:9999px;padding:1px 7px;font-size:10px;font-weight:700;"></span>
         <button type="button" id="bk-sync-now-btn" class="bk-sync-btn" style="display:none;" onclick="window.BoithokOffline && window.BoithokOffline.flushQueue()">সমন্বয়</button>
     </div>
@@ -17595,7 +17648,7 @@ gcloud firestore fields ttls update expireAt --collection-group=chats --enable-t
 
             if (!online) {
                 dot.className = 'bk-dot offline';
-                txt.textContent = 'সংযোগ বিচ্ছিন্ন · ফোনের সংরক্ষণ থেকে দেখানো হচ্ছে';
+                txt.textContent = 'সংযোগ বিচ্ছিন্ন';
                 btn.style.display = 'none';
                 bar.classList.add('show');
             } else if (syncing) {
@@ -17905,11 +17958,9 @@ gcloud firestore fields ttls update expireAt --collection-group=chats --enable-t
                     osc.stop(t0 + dur + 0.03);
                     over.stop(t0 + dur + 0.03);
                 };
-                // Natural sweet songbird phrase (double chirp + gentle trill)
-                chirp(now + 0.02, 0.14, 2400, 4100, 3100, 0.20);
-                chirp(now + 0.19, 0.12, 2700, 4500, 3550, 0.18);
-                chirp(now + 0.36, 0.16, 2900, 4900, 3900, 0.20);
-                chirp(now + 0.56, 0.10, 3300, 4600, 4100, 0.13);
+                // Simple, gentle, sweet two-note notification chime
+                chirp(now + 0.02, 0.18, 1046, 1318, 1318, 0.14);
+                chirp(now + 0.20, 0.26, 1318, 1568, 1568, 0.12);
             } catch (e) {}
         }
 
@@ -17919,6 +17970,45 @@ gcloud firestore fields ttls update expireAt --collection-group=chats --enable-t
         window.playBirdSound = playBirdSound;
 
         // Android Background Media & Notification Bridge Hook
+        // Open external http/https links directly inside the APK (InAppBrowserActivity)
+        window.openLinkInApp = function(url, title) {
+            const u = String(url || '').trim();
+            if (!/^https?:\/\//i.test(u)) return false;
+            if (window.AndroidApp && typeof window.AndroidApp.openInApp === 'function') {
+                try {
+                    window.AndroidApp.openInApp(u, String(title || ''));
+                    return true;
+                } catch (e) {}
+            }
+            return false;
+        };
+
+        document.addEventListener('click', (ev) => {
+            if (ev.defaultPrevented) return;
+            const a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+            if (!a) return;
+            const href = a.getAttribute('href') || '';
+            if (!/^https?:\/\//i.test(href)) return;
+            if (window.AndroidApp && typeof window.AndroidApp.openInApp === 'function') {
+                ev.preventDefault();
+                ev.stopPropagation();
+                const label = (a.getAttribute('title') || a.textContent || '').trim().slice(0, 60);
+                window.AndroidApp.openInApp(href, label);
+            }
+        }, true);
+
+        const __origWindowOpen = window.open;
+        window.open = function(url, target, features) {
+            const u = String(url || '').trim();
+            if (/^https?:\/\//i.test(u) && window.AndroidApp && typeof window.AndroidApp.openInApp === 'function') {
+                try {
+                    window.AndroidApp.openInApp(u, '');
+                    return null;
+                } catch (e) {}
+            }
+            return typeof __origWindowOpen === 'function' ? __origWindowOpen.apply(window, arguments) : null;
+        };
+
         window.syncAndroidMediaNotification = function(title, subtitle, isPlaying) {
             try {
                 if (window.AndroidApp) {
@@ -17963,22 +18053,8 @@ gcloud firestore fields ttls update expireAt --collection-group=chats --enable-t
         }
         window.BoithokNotify = notifyWithBird;
 
-        // Play bird chirp on positive notification toasts
-        setTimeout(() => {
-            if (typeof window.showToast === 'function' && !window.showToast.__birdWrapped) {
-                const origToast = window.showToast;
-                const wrapped = function (msg, isError) {
-                    const res = origToast.apply(this, arguments);
-                    const s = String(msg || '');
-                    if (!isError && /বিজ্ঞপ্তি|বিজ্ঞপ্তি|নতুন|আপডেট|মেসেজ|বার্তা|পাঠানো|notification|alert/i.test(s)) {
-                        playBirdSound();
-                    }
-                    return res;
-                };
-                wrapped.__birdWrapped = true;
-                window.showToast = wrapped;
-            }
-        }, 1200);
+        // Online information updates stay silent (no sound, no popup toast)
+        // Notification sound is triggered only by explicit notifyWithBird() calls.
 
         // ============================================================
         // 2. BACKGROUND MEDIA PLAYBACK + LOCK-SCREEN NOTIFICATION BAR
@@ -18206,6 +18282,60 @@ gcloud firestore fields ttls update expireAt --collection-group=chats --enable-t
             st.rendering = false;
         }
 
+        async function pdfCacheDelete(key) {
+            try {
+                const db = await openPdfDB();
+                return await new Promise((resolve) => {
+                    const tx = db.transaction(PDF_STORE, 'readwrite');
+                    const req = tx.objectStore(PDF_STORE).delete(key);
+                    req.onsuccess = () => resolve(true);
+                    req.onerror = () => resolve(false);
+                });
+            } catch (e) { return false; }
+        }
+
+        window.downloadAndSavePdfOffline = async function (bookId) {
+            const bv = (typeof state !== 'undefined') ? state.activeBookViewer : null;
+            if (!bv || String(bv.id) !== String(bookId)) return;
+            const url = bv.downloadUrl || bv.rawUrl || '';
+            if (!url) { setPdfStatus('ডাউনলোড লিংক পাওয়া যায়নি।', true); return; }
+            try {
+                setPdfStatus('বইটি ডাউনলোড ও সংরক্ষণ করা হচ্ছে...', true);
+                let bytes = null;
+                if (/^data:/i.test(url)) {
+                    const base64 = url.split(',')[1] || '';
+                    const bin = atob(base64);
+                    const arr = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+                    bytes = arr.buffer;
+                } else {
+                    const resp = await fetch(url);
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    bytes = await resp.arrayBuffer();
+                }
+                await pdfCachePut('pdf_' + bv.id, bytes);
+                bv.cachedOffline = true;
+                setPdfStatus('', false);
+                await openCustomOfflinePdf(bv);
+            } catch (e) {
+                setPdfStatus('বইটি ডাউনলোড করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।', true);
+            }
+        };
+
+        window.deleteOfflinePdf = async function (bookId) {
+            const bv = (typeof state !== 'undefined') ? state.activeBookViewer : null;
+            if (!bv || String(bv.id) !== String(bookId)) return;
+            await pdfCacheDelete('pdf_' + bv.id);
+            bv.cachedOffline = false;
+            if (window.__pdfReaderBlobUrl) {
+                try { URL.revokeObjectURL(window.__pdfReaderBlobUrl); } catch (e) {}
+                window.__pdfReaderBlobUrl = null;
+            }
+            window.__bkPdfState.pdfDoc = null;
+            await openCustomOfflinePdf(bv);
+            if (typeof showToast === 'function') showToast('সংরক্ষিত বইটি মুছে ফেলা হয়েছে।');
+        };
+
         window.bkPdfChangePage = function (delta) {
             renderBkPdfPage((window.__bkPdfState.page || 1) + delta);
         };
@@ -18233,36 +18363,31 @@ gcloud firestore fields ttls update expireAt --collection-group=chats --enable-t
             let bytes = await pdfCacheGet(cacheKey);
             let fromCache = !!bytes;
 
+            const emptyEl = document.getElementById('bkPdfEmptyState');
+            const toolbarEl = document.getElementById('bkPdfToolbar');
+            const canvasEl = document.getElementById('bkPdfCanvas');
+            const iframeEl = document.getElementById('pdfBookIframe');
+            const saveBtn = document.getElementById('bkPdfSaveBtn');
+            const delBtn = document.getElementById('bkPdfDeleteBtn');
+
             if (!bytes) {
-                try {
-                    setPdfStatus('বইটি স্বয়ংক্রিয়ভাবে সংরক্ষণ করা হচ্ছে...', true);
-                    if (/^data:/i.test(url)) {
-                        const base64 = url.split(',')[1] || '';
-                        const bin = atob(base64);
-                        const arr = new Uint8Array(bin.length);
-                        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-                        bytes = arr.buffer;
-                    } else {
-                        const resp = await fetch(url);
-                        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-                        bytes = await resp.arrayBuffer();
-                    }
-                    await pdfCachePut(cacheKey, bytes);
-                    fromCache = true;
-                } catch (e) {
-                    // Fallback to iframe with #page=<savedPage>
-                    setPdfStatus('কাস্টম রিডার অফলাইনে প্রস্তুত হয়নি — ব্রাউজার ভিউয়ারে খোলা হচ্ছে...', true);
-                    const canvas = document.getElementById('bkPdfCanvas');
-                    const iframe = document.getElementById('pdfBookIframe');
-                    if (canvas) canvas.classList.add('hidden');
-                    if (iframe) {
-                        iframe.classList.remove('hidden');
-                        iframe.src = (url.split('#')[0]) + '#page=' + savedPage;
-                    }
-                    setTimeout(() => setPdfStatus('', false), 2500);
-                    return;
+                if (typeof state !== 'undefined' && state.activeBookViewer && state.activeBookViewer.id === bv.id) {
+                    state.activeBookViewer.cachedOffline = false;
                 }
+                if (canvasEl) canvasEl.classList.add('hidden');
+                if (iframeEl) { iframeEl.classList.add('hidden'); iframeEl.src = ''; }
+                if (toolbarEl) toolbarEl.classList.add('hidden');
+                if (emptyEl) emptyEl.classList.remove('hidden');
+                if (saveBtn) { saveBtn.classList.remove('hidden'); saveBtn.classList.add('inline-flex'); }
+                if (delBtn) { delBtn.classList.add('hidden'); delBtn.classList.remove('inline-flex'); }
+                setPdfStatus('', false);
+                return;
             }
+            if (emptyEl) emptyEl.classList.add('hidden');
+            if (toolbarEl) toolbarEl.classList.remove('hidden');
+            if (canvasEl) canvasEl.classList.remove('hidden');
+            if (saveBtn) { saveBtn.classList.add('hidden'); saveBtn.classList.remove('inline-flex'); }
+            if (delBtn) { delBtn.classList.remove('hidden'); delBtn.classList.add('inline-flex'); }
 
             if (fromCache && typeof state !== 'undefined' && state.activeBookViewer && state.activeBookViewer.id === bv.id) {
                 state.activeBookViewer.cachedOffline = true;

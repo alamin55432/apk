@@ -75,8 +75,12 @@ with open(os.path.join(values_dir, "styles.xml"), "w", encoding="utf-8") as f:
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
         <item name="windowSplashScreenBackground">#FFFFFF</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="android:windowBackground">#FFFFFF</item>
         <item name="android:statusBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>
 """)
@@ -106,6 +110,12 @@ if "android:usesCleartextTraffic" not in manifest:
     manifest = manifest.replace("<application", '<application\n        android:usesCleartextTraffic="true"', 1)
 
 service_xml = """
+        <activity
+            android:name=".InAppBrowserActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme.NoActionBar"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode" />
+
         <service
             android:name=".MediaPlaybackService"
             android:enabled="true"
@@ -245,6 +255,192 @@ public class MediaPlaybackService extends Service {
 with open(os.path.join(JAVA_DIR, "MediaPlaybackService.java"), "w", encoding="utf-8") as f:
     f.write(service_java)
 
+
+# 5b. Write InAppBrowserActivity.java (opens external links inside APK with white top bar)
+inapp_java = """package com.boithokkhana.app;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+
+public class InAppBrowserActivity extends Activity {
+    private WebView webView;
+    private TextView titleView;
+    private ProgressBar progressBar;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        String url = getIntent().getStringExtra("url");
+        String initialTitle = getIntent().getStringExtra("title");
+        if (url == null || url.trim().isEmpty()) {
+            finish();
+            return;
+        }
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.WHITE);
+
+        // Top Bar
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setBackgroundColor(Color.WHITE);
+        int padH = dp(12);
+        int padV = dp(10);
+        topBar.setPadding(padH, padV, padH, padV);
+        topBar.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView backBtn = new TextView(this);
+        backBtn.setText("←");
+        backBtn.setTextColor(Color.parseColor("#111827"));
+        backBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        backBtn.setTypeface(null, Typeface.BOLD);
+        backBtn.setPadding(dp(4), dp(2), dp(12), dp(2));
+        backBtn.setOnClickListener(v -> onBackPressed());
+        topBar.addView(backBtn);
+
+        titleView = new TextView(this);
+        titleView.setText((initialTitle != null && !initialTitle.trim().isEmpty()) ? initialTitle : "লোড হচ্ছে...");
+        titleView.setTextColor(Color.parseColor("#111827"));
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        titleView.setTypeface(null, Typeface.BOLD);
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        titleView.setLayoutParams(titleLp);
+        topBar.addView(titleView);
+
+        TextView closeBtn = new TextView(this);
+        closeBtn.setText("✕");
+        closeBtn.setTextColor(Color.parseColor("#059669"));
+        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        closeBtn.setTypeface(null, Typeface.BOLD);
+        closeBtn.setPadding(dp(12), dp(2), dp(4), dp(2));
+        closeBtn.setOnClickListener(v -> finish());
+        topBar.addView(closeBtn);
+
+        root.addView(topBar);
+
+        // Divider
+        View divider = new View(this);
+        divider.setBackgroundColor(Color.parseColor("#E5E7EB"));
+        divider.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+        root.addView(divider);
+
+        // Thin emerald progress bar
+        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setMax(100);
+        progressBar.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
+        progressBar.getProgressDrawable().setColorFilter(
+                Color.parseColor("#059669"), android.graphics.PorterDuff.Mode.SRC_IN);
+        root.addView(progressBar);
+
+        // WebView
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.WHITE);
+        WebSettings ws = webView.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setDatabaseEnabled(true);
+        ws.setLoadWithOverviewMode(true);
+        ws.setUseWideViewPort(true);
+        ws.setBuiltInZoomControls(true);
+        ws.setDisplayZoomControls(false);
+        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
+                if ("http".equals(scheme) || "https".equals(scheme)) {
+                    return false; // stay inside this in-app WebView
+                }
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (Exception ignored) {}
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String loadedUrl) {
+                String t = view.getTitle();
+                if (t != null && !t.trim().isEmpty()) {
+                    titleView.setText(t);
+                }
+                progressBar.setVisibility(View.GONE);
+            }
+        });
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                if (newProgress < 100) {
+                    progressBar.setVisibility(View.VISIBLE);
+                    progressBar.setProgress(newProgress);
+                } else {
+                    progressBar.setVisibility(View.GONE);
+                }
+            }
+        });
+
+        LinearLayout.LayoutParams wvLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        webView.setLayoutParams(wvLp);
+        root.addView(webView);
+
+        setContentView(root);
+        webView.loadUrl(url);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.destroy();
+        }
+        super.onDestroy();
+    }
+
+    private int dp(int v) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    }
+}
+"""
+with open(os.path.join(JAVA_DIR, "InAppBrowserActivity.java"), "w", encoding="utf-8") as f:
+    f.write(inapp_java)
+
 # 6. Write MainActivity.java
 main_java = """package com.boithokkhana.app;
 
@@ -366,6 +562,19 @@ public class MainActivity extends BridgeActivity {
                     } else {
                         startService(svc);
                     }
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void openInApp(String url, String title) {
+            runOnUiThread(() -> {
+                try {
+                    if (url == null || url.trim().isEmpty()) return;
+                    Intent i = new Intent(MainActivity.this, InAppBrowserActivity.class);
+                    i.putExtra("url", url.trim());
+                    i.putExtra("title", title != null ? title : "");
+                    startActivity(i);
                 } catch (Exception ignored) {}
             });
         }
