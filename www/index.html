@@ -159,12 +159,8 @@
 <body class="bg-white text-neutral-900 antialiased min-h-screen">
 
     <div id="appBootLoader" style="position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity 0.15s ease;">
-        <div style="font-size:18px;font-weight:700;letter-spacing:-0.01em;background:linear-gradient(135deg,#10b981,#059669,#047857);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">বৈঠকখানা</div>
-        <div style="display:flex;align-items:center;gap:6px;color:#525252;font-size:11px;font-weight:600;">
-            <span style="width:12px;height:12px;border:2px solid #d1fae5;border-top-color:#059669;border-radius:9999px;display:inline-block;animation:bkBootSpin 0.65s linear infinite;"></span>
-            <span>লোড হচ্ছে...</span>
-        </div>
-        <style>@keyframes bkBootSpin{to{transform:rotate(360deg)}}</style>
+        <span style="width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#10b981 0%,#059669 55%,#047857 100%);color:#ffffff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;line-height:1;box-shadow:0 2px 6px rgba(5,150,105,0.22);">বৈ</span>
+        <div style="font-size:17px;font-weight:700;letter-spacing:-0.01em;color:#111827;">বৈঠকখানা</div>
     </div>
 
     <div id="app" class="min-h-screen flex flex-col"></div>
@@ -741,6 +737,7 @@
             currentView: 'home',
             activeModalPostId: null,
             activeStoryModalId: null,
+            hideChatInactiveBanner: false,
             showSavedPostsModal: false,
             linkViewer: null,
             viewingProfilePhone: null,
@@ -765,7 +762,6 @@
             for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
             return out;
         }
-
 
         // ---------- End-to-End এনক্রিপশন (ECDH P-256 + AES-GCM) ----------
         // প্রাইভেট কি শুধু ব্যবহারকারীর ডিভাইসে (IndexedDB, non-extractable) থাকে; সার্ভারে শুধু পাবলিক কি যায়।
@@ -834,17 +830,12 @@
 
         async function encryptChatText(chatId, plain, targetPhone) {
             try {
-                const partner = state.users.find(u => u.phone === targetPhone);
-                const kp = await ensureE2EKey();
-                const shared = kp && partner && partner.e2ePub ? await e2eSharedKey(partner.e2ePub) : null;
-                const key = shared || await getChatCryptoKey(chatId);
+                const key = await getChatCryptoKey(chatId);
                 if (!key) return { enc: false, text: plain };
                 const iv = crypto.getRandomValues(new Uint8Array(12));
                 const encoded = new TextEncoder().encode(plain);
                 const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
-                const out = { enc: true, iv: bytesToB64(iv), text: bytesToB64(new Uint8Array(cipher)) };
-                if (shared) { out.sp = kp.pub; out.rp = { x: partner.e2ePub.x, y: partner.e2ePub.y }; }
-                return out;
+                return { enc: true, iv: bytesToB64(iv), text: bytesToB64(new Uint8Array(cipher)) };
             } catch (e) {
                 return { enc: false, text: plain };
             }
@@ -854,27 +845,42 @@
             if (!m || !m.enc || !m.iv) return m?.text || '';
             const cKey = `${chatId}_${m.id}`;
             if (decryptedMsgCache.has(cKey)) return decryptedMsgCache.get(cKey);
-            try {
-                let key;
-                if (m.sp && m.rp) {
-                    const kp = await ensureE2EKey();
-                    if (!kp) return '🔒 এনক্রিপ্টেড বার্তা';
-                    key = await e2eSharedKey(m.sp.x === kp.pub.x ? m.rp : m.sp);
-                } else {
-                    key = await getChatCryptoKey(chatId);
-                }
-                if (!key) return '🔒 এনক্রিপ্টেড বার্তা';
+            const tryDecryptWithKey = async (key) => {
+                if (!key) return null;
                 const plainBuf = await crypto.subtle.decrypt(
                     { name: 'AES-GCM', iv: b64ToBytes(m.iv) },
                     key,
                     b64ToBytes(m.text)
                 );
-                const text = new TextDecoder().decode(plainBuf);
-                decryptedMsgCache.set(cKey, text);
-                return text;
-            } catch (e) {
-                return '🔒 এনক্রিপ্টেড বার্তা';
+                return new TextDecoder().decode(plainBuf);
+            };
+            // 1. Try deterministic cross-device chat key first
+            try {
+                const sharedKey = await getChatCryptoKey(chatId);
+                const txt = await tryDecryptWithKey(sharedKey);
+                if (txt !== null) {
+                    decryptedMsgCache.set(cKey, txt);
+                    return txt;
+                }
+            } catch (e) {}
+            // 2. Fallback to legacy E2E key if message carries sp/rp
+            if (m.sp && m.rp) {
+                try {
+                    const kp = await ensureE2EKey();
+                    if (kp) {
+                        const peerPub = (m.sp.x === kp.pub.x) ? m.rp : m.sp;
+                        const e2eKey = await e2eSharedKey(peerPub);
+                        const txt = await tryDecryptWithKey(e2eKey);
+                        if (txt !== null) {
+                            decryptedMsgCache.set(cKey, txt);
+                            return txt;
+                        }
+                    }
+                } catch (e) {}
             }
+            const fallbackLabel = '🔒 পুরোনো বার্তা (এই ডিভাইসে পড়া যাচ্ছে না)';
+            decryptedMsgCache.set(cKey, fallbackLabel);
+            return fallbackLabel;
         }
 
         async function decryptChatsBatch(chats) {
@@ -2160,13 +2166,36 @@
 
         // ---------- ৭. সর্বশেষ সংবাদ ----------
         const NEWS_SOURCES = [
-            { name: 'প্রথম আলো', rss: 'https://www.prothomalo.com/feed' },
-            { name: 'বিবিসি বাংলা', rss: 'https://feeds.bbci.co.uk/bengali/rss.xml' },
-            { name: 'যুগান্তর', rss: 'https://www.jugantor.com/feed/rss.xml' },
-            { name: 'কালের কণ্ঠ', rss: 'https://www.kalerkantho.com/rss.xml' },
-            { name: 'বাংলা ট্রিবিউন', rss: 'https://www.banglatribune.com/feed' },
-            { name: 'ইত্তেফাক', rss: 'https://www.ittefaq.com.bd/feed' },
-            { name: 'বিডিনিউজ২৪', rss: 'https://bangla.bdnews24.com/?widgetName=rssfeed&widgetId=1150&getXmlFeed=true' }
+            {
+                name: 'আমার দেশ',
+                home: 'https://www.dailyamardesh.com/',
+                rss: 'https://www.dailyamardesh.com/feed',
+                altUrl: 'https://urltoany.com/url-to-xml?url=https%3A%2F%2Fwww.dailyamardesh.com%2F'
+            },
+            {
+                name: 'প্রথম আলো',
+                home: 'https://www.prothomalo.com/',
+                rss: 'https://www.prothomalo.com/feed',
+                altUrl: 'https://urltoany.com/url-to-json?url=https%3A%2F%2Fwww.prothomalo.com%2F'
+            },
+            {
+                name: 'যুগান্তর',
+                home: 'https://www.jugantor.com/',
+                rss: 'https://www.jugantor.com/feed/rss.xml',
+                altUrl: 'https://urltoany.com/url-to-json?url=https%3A%2F%2Fwww.jugantor.com%2F'
+            },
+            {
+                name: 'দৈনিক নয়া দিগন্ত',
+                home: 'https://dailynayadiganta.com/',
+                rss: 'https://www.dailynayadiganta.com/rss.xml',
+                altUrl: 'https://urltoany.com/url-to-xml?url=https%3A%2F%2Fdailynayadiganta.com%2F'
+            },
+            {
+                name: 'দৈনিক ইত্তেফাক',
+                home: 'https://www.ittefaq.com.bd/',
+                rss: 'https://www.ittefaq.com.bd/feed',
+                altUrl: 'https://urltoany.com/url-to-json?url=https%3A%2F%2Fwww.ittefaq.com.bd%2F'
+            }
         ];
 
         // শুধু দেশ-বিদেশ ও খেলাধুলা; বিনোদন/লাইফস্টাইল সংবাদ বাদ
@@ -2202,6 +2231,60 @@
                     source: clip(source, 28)
                 };
             });
+        }
+
+        function extractHeadlinesFromRaw(raw, src) {
+            const out = [];
+            const seen = new Set();
+            const base = src.home || src.rss || '';
+            const add = (title, link) => {
+                title = String(title || '').replace(/\s+/g, ' ').trim();
+                link = String(link || '').trim();
+                if (!title || title.length < 18 || title.length > 160) return;
+                if (!/[\u0980-\u09FF]/.test(title)) return; // Bengali headlines
+                if (/^(লগইন|সাইন|সর্বশেষ|মেনু|আরও|প্রচ্ছদ|বিজ্ঞাপন|আমাদের সম্পর্কে|যোগাযোগ)/.test(title)) return;
+                try { link = new URL(link, base).href; } catch (e) { return; }
+                if (!/^https?:\/\//i.test(link)) return;
+                if (link.replace(/\/$/, '') === base.replace(/\/$/, '')) return;
+                const k = title.slice(0, 36);
+                if (seen.has(k)) return;
+                seen.add(k);
+                out.push({ title, link, time: Date.now(), source: clip(src.name, 28) });
+            };
+            const text = String(raw || '').trim();
+            if (!text) return out;
+            if (text.startsWith('{') || text.startsWith('[')) {
+                try {
+                    const obj = JSON.parse(text);
+                    const walk = (node, depth) => {
+                        if (!node || depth > 6 || out.length >= 15) return;
+                        if (Array.isArray(node)) { node.forEach(x => walk(x, depth + 1)); return; }
+                        if (typeof node === 'object') {
+                            const t = node.title || node.text || node.headline || node.name;
+                            const u = node.url || node.href || node.link;
+                            if (typeof t === 'string' && typeof u === 'string') add(t, u);
+                            Object.values(node).forEach(v => walk(v, depth + 1));
+                        }
+                    };
+                    walk(obj, 0);
+                    if (out.length) return out;
+                } catch (e) {}
+            }
+            // Try XML / HTML link & item extraction
+            try {
+                const doc = new DOMParser().parseFromString(text, 'text/html');
+                doc.querySelectorAll('a[href], item, entry').forEach(el => {
+                    if (out.length >= 15) return;
+                    if (el.tagName === 'A') {
+                        add(el.textContent, el.getAttribute('href'));
+                    } else {
+                        const t = el.querySelector('title')?.textContent || '';
+                        const l = el.querySelector('link')?.textContent || el.querySelector('link')?.getAttribute('href') || '';
+                        add(t, l);
+                    }
+                });
+            } catch (e) {}
+            return out;
         }
 
         async function fetchFeedItems(src) {
@@ -2245,11 +2328,38 @@
                 try {
                     const r1 = await fetch('https://corsproxy.io/?' + encodeURIComponent(src.rss), { signal: c1.signal });
                     if (r1.ok) {
-                        const items1 = parseFeedXml(await r1.text(), src.name);
+                        const txt1 = await r1.text();
+                        const items1 = parseFeedXml(txt1, src.name);
                         if (items1.length) return items1;
+                        const alt1 = extractHeadlinesFromRaw(txt1, src);
+                        if (alt1.length) return alt1;
                     }
                 } finally { clearTimeout(t1); }
             } catch (e) {}
+            // Try urltoany XML/JSON endpoint or homepage via CORS proxy
+            for (const target of [src.altUrl, src.home].filter(Boolean)) {
+                try {
+                    const ao = await fetchJson('https://api.allorigins.win/get?url=' + encodeURIComponent(target), 5000);
+                    if (ao && ao.contents) {
+                        const parsed = parseFeedXml(ao.contents, src.name);
+                        if (parsed.length) return parsed;
+                        const extracted = extractHeadlinesFromRaw(ao.contents, src);
+                        if (extracted.length) return extracted;
+                    }
+                } catch (e) {}
+                try {
+                    const c2 = new AbortController();
+                    const t2 = setTimeout(() => c2.abort(), 5000);
+                    try {
+                        const r2 = await fetch('https://corsproxy.io/?url=' + encodeURIComponent(target), { signal: c2.signal });
+                        if (r2.ok) {
+                            const txt2 = await r2.text();
+                            const extracted2 = extractHeadlinesFromRaw(txt2, src);
+                            if (extracted2.length) return extracted2;
+                        }
+                    } finally { clearTimeout(t2); }
+                } catch (e) {}
+            }
             return [];
         }
 
@@ -2315,12 +2425,11 @@
                 }
                 const getNewsPriority = item => {
                     const s = (String(item.source || '') + ' ' + String(item.link || '')).toLowerCase();
-                    if (/prothomalo|প্রথম\s*আলো/.test(s)) return 1;
-                    if (/bbc|বিবিসি/.test(s)) return 2;
+                    if (/amardesh|আমার\s*দেশ/.test(s)) return 1;
+                    if (/prothomalo|প্রথম\s*আলো/.test(s)) return 2;
                     if (/jugantor|যুগান্তর/.test(s)) return 3;
-                    if (/kalerkantho|কালের\s*কণ্ঠ/.test(s)) return 4;
-                    if (/banglatribune|বাংলা\s*ট্রিবিউন/.test(s)) return 5;
-                    if (/ittefaq|ইত্তেফাক|bdnews24|বিডিনিউজ/.test(s)) return 5;
+                    if (/nayadiganta|নয়া\s*দিগন্ত|নয়া\s*দিগন্ত/.test(s)) return 4;
+                    if (/ittefaq|ইত্তেফাক/.test(s)) return 5;
                     return 6;
                 };
                 all = all
@@ -2699,18 +2808,172 @@
             return results;
         }
 
+        const KOBITA_THEME_RE = /আল্লাহ|নবী|রাসুল|ইসলাম|ঈমান|নামাজ|দোয়া|দোয়া|মসজিদ|কুরআন|রহমত|দেশ|বাংলা|স্বাধীনতা|মুক্তি|শহীদ|বিজয়|বিজয়|প্রকৃতি|ফুল|পাখি|গ্রাম|নদী|বিল|সকাল|প্রভাত|ভোর|সন্ধ্যা|রাত|আকাশ|মেঘ|বৃষ্টি|বর্ষা|বসন্ত|শরৎ|হেমন্ত|শীত|মাটি|সবুজ|বাগান|গাছ|পাতা|ঝর্ণা|মা|জননী|মানুষ|ভালোবাসা|সত্য|আলো|বন্দে|নজরুল|জসীম|ফররুখ|জীবনানন্দ|আল মাহমুদ/;
+
+        async function fetchRawViaUrlToAnyOrProxy(pageUrl) {
+            const urlToJson = 'https://urltoany.com/url-to-json?url=' + encodeURIComponent(pageUrl);
+            const tries = [urlToJson, pageUrl];
+            for (const u of tries) {
+                try {
+                    const ao = await fetchJson('https://api.allorigins.win/get?url=' + encodeURIComponent(u), 5500);
+                    if (ao && ao.contents && ao.contents.length > 100) return ao.contents;
+                } catch (e) {}
+                try {
+                    const c = new AbortController();
+                    const t = setTimeout(() => c.abort(), 5500);
+                    try {
+                        const r = await fetch('https://corsproxy.io/?url=' + encodeURIComponent(u), { signal: c.signal });
+                        if (r.ok) {
+                            const txt = await r.text();
+                            if (txt && txt.length > 100) return txt;
+                        }
+                    } finally { clearTimeout(t); }
+                } catch (e) {}
+            }
+            return '';
+        }
+
+        function extractLinksFromAnyPayload(raw, baseUrl) {
+            const links = [];
+            const seen = new Set();
+            const add = (text, href) => {
+                text = String(text || '').replace(/\s+/g, ' ').trim();
+                href = String(href || '').trim();
+                if (!href) return;
+                try { href = new URL(href, baseUrl).href; } catch (e) { return; }
+                if (!href.includes('bangla-kobita.com/')) return;
+                if (seen.has(href)) return;
+                seen.add(href);
+                links.push({ text, href });
+            };
+            const s = String(raw || '').trim();
+            if (s.startsWith('{') || s.startsWith('[')) {
+                try {
+                    const obj = JSON.parse(s);
+                    const walk = (n, d) => {
+                        if (!n || d > 7) return;
+                        if (Array.isArray(n)) { n.forEach(x => walk(x, d + 1)); return; }
+                        if (typeof n === 'object') {
+                            const u = n.url || n.href || n.link;
+                            const t = n.title || n.text || n.name || '';
+                            if (typeof u === 'string') add(t, u);
+                            Object.values(n).forEach(v => walk(v, d + 1));
+                        }
+                    };
+                    walk(obj, 0);
+                } catch (e) {}
+            }
+            try {
+                const doc = new DOMParser().parseFromString(s, 'text/html');
+                doc.querySelectorAll('a[href]').forEach(a => add(a.textContent, a.getAttribute('href')));
+            } catch (e) {}
+            return links;
+        }
+
+        function extractFullPoemFromRaw(raw, poemUrl, fallbackAuthor) {
+            const s = String(raw || '').trim();
+            if (!s) return null;
+            let title = '';
+            let author = fallbackAuthor || '';
+            let poem = '';
+            if (s.startsWith('{') || s.startsWith('[')) {
+                try {
+                    const obj = JSON.parse(s);
+                    const root = obj.root || obj;
+                    if (typeof root.title === 'string') title = root.title.trim();
+                    const candidates = [];
+                    const walk = (n, d) => {
+                        if (!n || d > 7) return;
+                        if (typeof n === 'string') {
+                            const t = n.trim();
+                            if (t.length > 80 && /[\u0980-\u09FF]/.test(t)) candidates.push(t);
+                            return;
+                        }
+                        if (Array.isArray(n)) { n.forEach(x => walk(x, d + 1)); return; }
+                        if (typeof n === 'object') Object.values(n).forEach(v => walk(v, d + 1));
+                    };
+                    walk(obj, 0);
+                    if (candidates.length) {
+                        candidates.sort((a, b) => b.length - a.length);
+                        poem = candidates[0];
+                    }
+                } catch (e) {}
+            }
+            if (!poem || poem.length < 60) {
+                try {
+                    const doc = new DOMParser().parseFromString(s, 'text/html');
+                    if (!title) title = (doc.querySelector('h1, title')?.textContent || '').trim();
+                    const poemEl = doc.querySelector('.post-body, .poem, .kobita, article, #poem, main');
+                    if (poemEl) {
+                        const clone = poemEl.cloneNode(true);
+                        clone.querySelectorAll('script, style, nav, header, footer, .ads, .share, .comments').forEach(x => x.remove());
+                        clone.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+                        clone.querySelectorAll('p, div').forEach(p => { if (p.textContent.trim()) p.append('\n\n'); });
+                        const txt = (clone.textContent || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+                        if (txt.length >= 60 && /[\u0980-\u09FF]/.test(txt)) poem = txt;
+                    }
+                } catch (e) {}
+            }
+            if (!poem || poem.length < 60) return null;
+            title = title.replace(/\s*[|-]\s*(bangla-kobita|বাংলা কবিতা).*$/i, '').trim();
+            if (title.includes(' - ') && !author) {
+                const parts = title.split(' - ');
+                title = parts[0].trim();
+                author = parts.slice(1).join(' - ').trim();
+            }
+            return {
+                title: title || 'বাংলা কবিতা',
+                author: author || 'বাংলা কবি',
+                poem: poem.slice(0, 3200),
+                url: poemUrl
+            };
+        }
+
+        async function fetchBanglaKobitaFamousPoets() {
+            const results = [];
+            try {
+                // Step 1: Fetch famous poets index
+                const idxRaw = await fetchRawViaUrlToAnyOrProxy('https://www.bangla-kobita.com/famouspoets/');
+                const allPoetLinks = extractLinksFromAnyPayload(idxRaw, 'https://www.bangla-kobita.com/famouspoets/')
+                    .filter(l => /^https:\/\/www\.bangla-kobita\.com\/[a-z0-9-]+\/?$/i.test(l.href)
+                        && !/\/(famouspoets|about|contact|login|register|search|category|tag|page)\/?$/i.test(l.href));
+
+                const fallbackPoets = [
+                    { text: 'বন্দে আলী মিয়া', href: 'https://www.bangla-kobita.com/bandealimia/' },
+                    { text: 'জসীমউদ্দীন', href: 'https://www.bangla-kobita.com/jasimuddin/' },
+                    { text: 'কাজী নজরুল ইসলাম', href: 'https://www.bangla-kobita.com/kazinazrulislam/' },
+                    { text: 'ফররুখ আহমদ', href: 'https://www.bangla-kobita.com/farrukhahmad/' },
+                    { text: 'জীবনানন্দ দাশ', href: 'https://www.bangla-kobita.com/jibananandadas/' },
+                    { text: 'আল মাহমুদ', href: 'https://www.bangla-kobita.com/almahmud/' }
+                ];
+                const pool = allPoetLinks.length >= 3 ? allPoetLinks : fallbackPoets;
+                const poetPick = pool[Math.floor(Date.now() / (6 * 3600 * 1000)) % pool.length];
+
+                // Step 2: Fetch selected poet's poem list
+                const poetRaw = await fetchRawViaUrlToAnyOrProxy(poetPick.href);
+                const slug = poetPick.href.replace(/\/+$/, '').split('/').pop();
+                let poemLinks = extractLinksFromAnyPayload(poetRaw, poetPick.href)
+                    .filter(l => l.href.includes('/' + slug + '/') && !l.href.endsWith('/' + slug + '/') && l.text.length >= 3);
+
+                // Prefer themes: ইসলামি, দেশাত্মবোধক, প্রকৃতি, ফুল, পাখি, গ্রাম, নদী, ইত্যাদি
+                const themed = poemLinks.filter(l => KOBITA_THEME_RE.test(l.text + ' ' + l.href));
+                const pickFrom = themed.length ? themed : poemLinks;
+                const toFetch = pickFrom.slice(0, 2);
+
+                // Step 3: Fetch full poem text
+                for (const pl of toFetch) {
+                    const pRaw = await fetchRawViaUrlToAnyOrProxy(pl.href);
+                    const full = extractFullPoemFromRaw(pRaw, pl.href, poetPick.text.replace(/এর কবিতা.*$/i, '').trim());
+                    if (full) results.push(full);
+                }
+            } catch (e) {}
+            return results;
+        }
+
         async function fetchSelectedPoetsKobitaFromRss() {
-            const feedUrls = [
-                KOBITA_JSON_FEED,
-                'https://www.banglakobita.com.bd/category/islamic-poem/feed/',
-                'https://www.banglakobita.com.bd/feed/',
-                'https://www.kobitabangla.com/category/islamic-kobita/feed/',
-                'https://www.kobitabangla.com/feed/',
-                'https://islamicbangla.com/feed/'
-            ];
+            // Strictly fetch only famous poets' poems from bangla-kobita.com/famouspoets/
             const settled = await Promise.allSettled([
-                fetchWikisourceIslamicKobita(),
-                ...feedUrls.map(u => fetchRssOrAtomKobita(u))
+                fetchBanglaKobitaFamousPoets()
             ]);
             const combined = [];
             const seen = new Set();
@@ -2729,7 +2992,7 @@
         function mergeSelectedKobitaLists(feedList) {
             const seen = new Set();
             const merged = [];
-            for (const item of [...(feedList || []), ...DEFAULT_KOBITA_LIST]) {
+            for (const item of [...(feedList || [])]) {
                 const key = String(item.title || '').replace(/[\s\u200c\u200d।,.-]/g, '').toLowerCase();
                 if (!key || seen.has(key)) continue;
                 seen.add(key);
@@ -3293,7 +3556,6 @@
             }).catch(() => {});
         });
 
-
         // নিজের ৩০ দিনের পুরনো বিজ্ঞপ্তি স্বয়ংক্রিয়ভাবে মুছে ফেলা
         setInterval(() => {
             if (!state.currentUser || document.visibilityState !== 'visible') return;
@@ -3554,7 +3816,6 @@
         function requireLogin(actionText = '') {
             showToast((actionText ? actionText + ' ' : '') + 'অনুগ্রহ করে লগ ইন করুন।', true);
         }
-
 
         function renderTvChannelAvatar(ch, sizeClass = 'w-11 h-11', iconClass = 'text-sm') {
             const hasLogo = !!(ch && ch.logoUrl && String(ch.logoUrl).trim() && !String(ch.logoUrl).includes('data:image/svg+xml'));
@@ -10578,6 +10839,9 @@
         // ---------- ৪. চ্যাট ভিউ (শুধু সবুজ/গ্রে ডট ও End বাটন) ----------
         function renderChat() {
             const me = state.currentUser.phone;
+            if (typeof decryptChatsBatch === 'function' && Array.isArray(state.chats)) {
+                setTimeout(() => { decryptChatsBatch(state.chats); }, 0);
+            }
             const myActiveChats = getMyActiveChats();
             const activeChat = myActiveChats.find(c => c.id === state.activeChatId) || myActiveChats[0] || null;
             if (activeChat && state.activeChatId !== activeChat.id) {
@@ -10603,9 +10867,12 @@
                             <span class="text-xs font-bold text-neutral-800">কথোপকথন</span>
                             ${renderPresenceToggle()}
                         </div>
-                        <p class="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 mb-3">
-                            Inactive এর ৩০ মিনিট পর স্বয়ংক্রিয় ভাবে কথোপকথন মুছে যাবে (শেষ ৩টি বার্তা থাকবে)
-                        </p>
+                        ${!state.hideChatInactiveBanner ? `
+                        <div class="flex items-start justify-between gap-2 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mb-2">
+                            <p class="leading-snug">Inactive এর ৩০ মিনিট পর স্বয়ংক্রিয় ভাবে কথোপকথন মুছে যাবে (শেষ ৩টি বার্তা থাকবে)</p>
+                            <button type="button" onclick="state.hideChatInactiveBanner = true; render();" aria-label="বন্ধ করুন" class="text-amber-700 hover:text-amber-950 font-bold leading-none px-1 flex-shrink-0 text-sm cursor-pointer">×</button>
+                        </div>
+                        ` : ''}
                         <div class="flex items-center gap-3.5 overflow-x-auto no-scrollbar pb-1">
                             <button type="button" onclick="state.showAddChatPicker = !state.showAddChatPicker; render();" class="flex flex-col items-center gap-1.5 flex-shrink-0 group focus:outline-none">
                                 <div class="w-14 h-14 rounded-full border-2 border-dashed ${state.showAddChatPicker ? 'border-emerald-600 bg-emerald-100 text-emerald-800' : 'border-emerald-400 bg-emerald-50 text-emerald-700 group-hover:bg-emerald-100'} flex items-center justify-center transition">
@@ -13701,7 +13968,7 @@
                                 <span>${esc(btnLabel)}</span>
                                 <i class="fa-solid fa-chevron-down text-[9px] text-emerald-700 ml-0.5"></i>
                             </button>
-                            <div id="tabSubmenu" onclick="event.stopPropagation()" class="absolute left-0 top-full mt-3 min-w-[220px] w-max max-w-[88vw] bg-white text-neutral-800 rounded-2xl shadow-xl py-2 hidden border border-neutral-200 z-50">
+                            <div id="tabSubmenu" onclick="event.stopPropagation()" style="top:calc(100% + 8px);left:0;margin-top:0;" class="absolute min-w-[210px] w-max max-w-[88vw] bg-white text-neutral-800 rounded-2xl shadow-xl py-1.5 hidden border border-neutral-200 z-50">
                                 ${fcRounds.map(fc => `
                                     <button type="button" onclick="selectFlashcardSubmenuItem('${esc(fc.id)}')" class="w-full text-left px-4 py-2.5 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${fcMode === fc.id ? 'text-emerald-800 bg-emerald-50' : ''}">${esc(fc.label)}</button>
                                 `).join('')}
@@ -13717,7 +13984,7 @@
                                 <span>${esc(btnLabel)}</span>
                                 <i class="fa-solid fa-chevron-down text-[9px] text-emerald-700 ml-0.5"></i>
                             </button>
-                            <div id="tabSubmenu" onclick="event.stopPropagation()" class="absolute left-0 top-full mt-3 min-w-[220px] w-max max-w-[88vw] bg-white text-neutral-800 rounded-2xl shadow-xl py-2 hidden border border-neutral-200 z-50">
+                            <div id="tabSubmenu" onclick="event.stopPropagation()" style="top:calc(100% + 8px);left:0;margin-top:0;" class="absolute min-w-[210px] w-max max-w-[88vw] bg-white text-neutral-800 rounded-2xl shadow-xl py-1.5 hidden border border-neutral-200 z-50">
                                 <button type="button" onclick="selectTabSubmenuValue('bookmarks', '')" class="w-full text-left px-4 py-2.5 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${!activeBmSub ? 'text-emerald-800 bg-emerald-50' : ''}">সংরক্ষিত</button>
                                 <button type="button" onclick="selectTabSubmenuValue('bookmarks', '__mine__')" class="w-full text-left px-4 py-2.5 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${activeBmSub === '__mine__' ? 'text-emerald-800 bg-emerald-50' : ''}">আমার সংরক্ষিত</button>
                                 ${bmSubmenus.map(sm => `
@@ -13737,7 +14004,7 @@
                             <span>${esc(btnLabel)}</span>
                             <i class="fa-solid fa-chevron-down text-[9px] text-emerald-700 ml-0.5"></i>
                         </button>
-                        <div id="tabSubmenu" onclick="event.stopPropagation()" class="absolute left-0 top-full mt-3 min-w-[220px] w-max max-w-[88vw] bg-white text-neutral-800 rounded-2xl shadow-xl py-2 hidden border border-neutral-200 z-50">
+                        <div id="tabSubmenu" onclick="event.stopPropagation()" style="top:calc(100% + 8px);left:0;margin-top:0;" class="absolute min-w-[210px] w-max max-w-[88vw] bg-white text-neutral-800 rounded-2xl shadow-xl py-1.5 hidden border border-neutral-200 z-50">
                             <button type="button" onclick="selectTabSubmenuValue('${tab}', '')" class="w-full text-left px-4 py-2.5 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${!activeVal ? 'text-emerald-800 bg-emerald-50' : ''}">${esc(defaultLabel)}</button>
                             ${subList.map(sm => `
                                 <button type="button" data-sub="${esc(sm)}" onclick="selectTabSubmenuValue('${tab}', this.dataset.sub)" class="w-full text-left px-4 py-2.5 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold ${activeVal === sm ? 'text-emerald-800 bg-emerald-50' : ''}">${esc(sm)}</button>
@@ -14045,8 +14312,17 @@
                                         <iframe id="pdfBookIframe" src="" title="${esc(bv.title)}" class="hidden w-full border-0 bg-white block" style="height: 74vh; min-height: 500px;" allow="autoplay; fullscreen"></iframe>
                                     </div>
                                 ` : `
-                                    <div class="relative w-full bg-white">
-                                        <iframe id="pdfBookIframe" src="${safeUrl(bv.embedUrl)}" title="${esc(bv.title)}" class="w-full border-0 bg-white block" style="height: 76vh; min-height: 520px;" allow="autoplay; fullscreen"></iframe>
+                                    <div class="w-full bg-white flex flex-col items-center justify-center px-6 py-16 text-center space-y-3">
+                                        <div class="w-14 h-14 mx-auto rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                            <i class="fa-solid fa-download text-xl"></i>
+                                        </div>
+                                        <p class="text-sm font-bold text-neutral-900">বইটি অনলাইনে প্রিভিউ বন্ধ আছে</p>
+                                        <p class="text-xs text-neutral-600 leading-relaxed">পড়তে চাইলে ডাউনলোড করে সংরক্ষণ করুন।</p>
+                                        ${dlHref ? `
+                                            <a href="${safeUrl(dlHref)}" download="${esc(bv.fileName || 'book.pdf')}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition">
+                                                <i class="fa-solid fa-download text-[11px]"></i> ডাউনলোড ও সংরক্ষণ করুন
+                                            </a>
+                                        ` : ''}
                                     </div>
                                 `}
                             </div>
@@ -14396,7 +14672,6 @@
                         </div>
                     </div>
 
-                    <!-- ১. টেলিভিশন শিডিউল -->
                     ${(() => {
                         const timeline = computeTvTimeline(selectedDate, dateVideos);
                         const totalDurMin = Math.round(timeline.reduce((a, x) => a + (x.durMs || 0), 0) / 60000);
@@ -14502,7 +14777,6 @@
                         </details>`;
                     })()}
 
-                    <!-- ২. অন্যান্য টিভি চ্যানেল -->
                     <details ${state.editorOpenSections?.channels ? 'open' : ''} ontoggle="if(state.editorOpenSections) state.editorOpenSections.channels = this.open" class="clean-card overflow-hidden group">
                         <summary class="px-5 py-3.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-neutral-50 transition">
                             <span class="font-bold text-neutral-900 text-sm flex items-center gap-2">
@@ -14554,7 +14828,6 @@
                         </div>
                     </details>
 
-                    <!-- ৩. প্রয়োজনীয় সাইট -->
                     <details ${state.editorOpenSections?.sites ? 'open' : ''} ontoggle="if(state.editorOpenSections) state.editorOpenSections.sites = this.open" class="clean-card overflow-hidden group">
                         <summary class="px-5 py-3.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-neutral-50 transition">
                             <span class="font-bold text-neutral-900 text-sm flex items-center gap-2">
@@ -14593,7 +14866,6 @@
                         </div>
                     </details>
 
-                    <!-- ৪. বই (PDF / Google Drive) -->
                     <details ${state.editorOpenSections?.books ? 'open' : ''} ontoggle="if(state.editorOpenSections) state.editorOpenSections.books = this.open" class="clean-card overflow-hidden group">
                         <summary class="px-5 py-3.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-neutral-50 transition">
                             <span class="font-bold text-neutral-900 text-sm flex items-center gap-2">
@@ -14633,7 +14905,6 @@
                         </div>
                     </details>
 
-                    <!-- ৫. স্টোরি কার্ড (সংবাদ, কুরআন, হাদিস, কবিতা) -->
                     <details ${state.editorOpenSections?.stories ? 'open' : ''} ontoggle="if(state.editorOpenSections) state.editorOpenSections.stories = this.open" class="clean-card overflow-hidden group">
                         <summary class="px-5 py-3.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-neutral-50 transition">
                             <span class="font-bold text-neutral-900 text-sm flex items-center gap-2">
@@ -14683,7 +14954,6 @@
                         </div>
                     </details>
 
-                    <!-- ৬. পপআপ ও বিজ্ঞপ্তি -->
                     <details ${state.editorOpenSections?.popup ? 'open' : ''} ontoggle="if(state.editorOpenSections) state.editorOpenSections.popup = this.open" class="clean-card overflow-hidden group">
                         <summary class="px-5 py-3.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-neutral-50 transition">
                             <span class="font-bold text-neutral-900 text-sm flex items-center gap-2">
@@ -14729,7 +14999,6 @@
                         </div>
                     </details>
 
-                    <!-- ৭. সদস্য তালিকা -->
                     <details ${state.editorOpenSections?.users ? 'open' : ''} ontoggle="if(state.editorOpenSections) state.editorOpenSections.users = this.open" class="clean-card overflow-hidden group">
                         <summary class="px-5 py-3.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-neutral-50 transition">
                             <span class="font-bold text-neutral-900 text-sm flex items-center gap-2">
@@ -17359,102 +17628,6 @@
         }, { passive: true });
     </script>
 
-    <!-- সেটআপ নোট: সব এক ফাইলে। নিচের অংশ ব্রাউজারে চলে না, শুধু কপি করে ব্যবহারের জন্য। -->
-    <script type="text/plain" id="setup-notes">
-=== ১. Firestore Rules (Firebase Console > Firestore > Rules এ পেস্ট করুন) ===
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-
-    function signedIn() { return request.auth != null; }
-    function myDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
-    function myPhone() { return myDoc().phone; }
-    // Editor/admin: Firebase Console > Firestore এ admins/{আপনার UID} নামে একটি ডকুমেন্ট হাতে বানান (ক্লায়েন্ট থেকে বানানো যাবে না)
-    function isVerified() { return myDoc().get('verified', true) == true; }
-    function isEditor() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
-
-    match /users/{uid} {
-      allow read: if true;
-      // নতুন আইডি verified:false দিয়ে তৈরি হবে; verified শুধু এডিটর বদলাতে পারবে
-      allow create: if signedIn() && request.auth.uid == uid && (request.resource.data.get('verified', null) == false || isEditor());
-      allow update: if signedIn() && ((request.auth.uid == uid && request.resource.data.get('verified', null) == resource.data.get('verified', null)) || isEditor());
-      allow delete: if signedIn() && (request.auth.uid == uid || isEditor());
-    }
-
-    // ফোন → ইমেইল লুকআপ (লগইনের জন্য): একটি একটি করে get চলবে, পুরো তালিকা পড়া যাবে না
-    match /phones/{p} {
-      allow get: if true;
-      allow list: if false;
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
-    }
-
-    match /pending/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
-    }
-
-    match /posts/{id} {
-      allow read: if true;
-      allow create: if signedIn() && isVerified() && request.resource.data.authorPhone == myPhone();
-      // লাইক/মন্তব্য অন্যরাও দিতে পারে, কিন্তু লেখক বদলানো যাবে না
-      allow update: if signedIn() && (isEditor() || (isVerified() && (resource.data.authorPhone == myPhone()
-                       || request.resource.data.authorPhone == resource.data.authorPhone)));
-      allow delete: if signedIn() && (resource.data.authorPhone == myPhone() || isEditor());
-    }
-
-    match /notifications/{id} {
-      allow read: if signedIn() && (resource.data.recipientPhone == myPhone() || isEditor());
-      allow create: if signedIn();
-      allow update, delete: if signedIn() && (resource.data.recipientPhone == myPhone() || isEditor());
-    }
-
-    // চ্যাট: শুধু দুই অংশগ্রহণকারী পড়তে/লিখতে পারবে
-    match /chats/{id} {
-      allow read, delete: if signedIn() && (myPhone() in resource.data.participants || isEditor());
-      allow update: if signedIn() && isVerified() && myPhone() in resource.data.participants;
-      allow create: if signedIn() && isVerified() && myPhone() in request.resource.data.participants;
-    }
-
-    match /config/{doc} {
-      allow read: if true;
-      // stories এখনো ক্লায়েন্ট থেকে অটো-আপডেট হয় বলে লগইন করা সবার জন্য খোলা; বাকি সব শুধু এডিটর
-      allow write: if isEditor() || (doc == 'stories' && signedIn());
-    }
-
-    match /admins/{uid} {
-      allow read: if signedIn();
-      allow write: if false;
-    }
-  }
-}
-
-=== ২. স্বয়ংক্রিয় মুছে ফেলা (TTL), টার্মিনালে একবার চালান ===
-gcloud firestore fields ttls update expireAt --collection-group=notifications --enable-ttl
-gcloud firestore fields ttls update expireAt --collection-group=chats --enable-ttl
-
-=== ৩. Vercel সিকিউরিটি হেডার (প্রজেক্টের রুটে vercel.json নামে সেভ করুন) ===
-{
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=()" },
-        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" }
-      ]
-    }
-  ]
-}
-
-=== ৪. একবারের কাজ ===
-- Firestore এ admins/<আপনার UID> নামে একটি ডকুমেন্ট হাতে বানান (এটা ছাড়া যাচাই, TV লুকানো ইত্যাদি সেভ হবে না)
-- Firebase Console এ App Check চালু করুন এবং API key নিজের ডোমেইনে সীমাবদ্ধ করুন
-    </script>
-
-    <!-- Offline-First IndexedDB Cache & Auto-Sync Engine -->
     <style>
         #bk-offline-bar {
             position: fixed;
@@ -17909,8 +18082,32 @@ gcloud firestore fields ttls update expireAt --collection-group=chats --enable-t
             });
         }
     })();
-    </script>
 
+        // Auto-clean stale caches, old keys, and oversized memory maps
+        (function initAutoCleanup() {
+            function runCleanup() {
+                try {
+                    const keepKey = (typeof CACHE_KEY !== 'undefined') ? CACHE_KEY : 'boithokkhana_live_cards_v27';
+                    for (let i = localStorage.length - 1; i >= 0; i--) {
+                        const k = localStorage.key(i);
+                        if (!k) continue;
+                        if (k.startsWith('boithokkhana_live_cards_v') && k !== keepKey) {
+                            localStorage.removeItem(k);
+                        }
+                    }
+                    if (typeof decryptedMsgCache !== 'undefined' && decryptedMsgCache.size > 400) {
+                        const keys = Array.from(decryptedMsgCache.keys()).slice(0, 200);
+                        keys.forEach(k => decryptedMsgCache.delete(k));
+                    }
+                    const staleLoader = document.getElementById('appBootLoader');
+                    if (staleLoader && staleLoader.style.opacity === '0') staleLoader.remove();
+                } catch (e) {}
+            }
+            window.addEventListener('load', () => setTimeout(runCleanup, 1200));
+            setInterval(runCleanup, 15 * 60 * 1000);
+        })();
+
+    </script>
 
     <script id="boithokkhana-native-enhancements-v2">
     (function () {
@@ -17965,13 +18162,16 @@ gcloud firestore fields ttls update expireAt --collection-group=chats --enable-t
                     osc.stop(t0 + dur + 0.03);
                     over.stop(t0 + dur + 0.03);
                 };
-                // Simple, gentle, sweet two-note notification chime
-                chirp(now + 0.02, 0.18, 1046, 1318, 1318, 0.14);
-                chirp(now + 0.20, 0.26, 1318, 1568, 1568, 0.12);
+                // Single gentle, sweet morning bird chirp (plays once)
+                chirp(now + 0.02, 0.26, 1580, 2620, 2180, 0.13);
             } catch (e) {}
         }
 
+        let __lastBirdChirpAt = 0;
         function playBirdSound() {
+            const nowMs = Date.now();
+            if (nowMs - __lastBirdChirpAt < 650) return; // play strictly once
+            __lastBirdChirpAt = nowMs;
             playBirdSynthFallback();
         }
         window.playBirdSound = playBirdSound;
@@ -18048,7 +18248,6 @@ gcloud firestore fields ttls update expireAt --collection-group=chats --enable-t
                 window.syncAndroidMediaNotification('বৈঠকখানা মিডিয়া', 'শেষ হয়েছে', false);
             }
         }, true);
-    
 
         function notifyWithBird(title, body) {
             playBirdSound();
@@ -18316,9 +18515,21 @@ gcloud firestore fields ttls update expireAt --collection-group=chats --enable-t
                     for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
                     bytes = arr.buffer;
                 } else {
-                    const resp = await fetch(url);
-                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-                    bytes = await resp.arrayBuffer();
+                    const candidates = [
+                        url,
+                        'https://corsproxy.io/?url=' + encodeURIComponent(url),
+                        'https://api.allorigins.win/raw?url=' + encodeURIComponent(url)
+                    ];
+                    let lastErr = null;
+                    for (const cu of candidates) {
+                        try {
+                            const resp = await fetch(cu);
+                            if (!resp.ok) { lastErr = new Error('HTTP ' + resp.status); continue; }
+                            const buf = await resp.arrayBuffer();
+                            if (buf && buf.byteLength > 200) { bytes = buf; break; }
+                        } catch (e) { lastErr = e; }
+                    }
+                    if (!bytes) throw (lastErr || new Error('Download failed'));
                 }
                 await pdfCachePut('pdf_' + bv.id, bytes);
                 bv.cachedOffline = true;

@@ -27,10 +27,31 @@ for folder, (base_sz, fg_sz) in sizes.items():
     icon_rd.resize((base_sz, base_sz), Image.LANCZOS).save(os.path.join(d, "ic_launcher_round.png"))
     icon_fg.resize((fg_sz, fg_sz), Image.LANCZOS).save(os.path.join(d, "ic_launcher_foreground.png"))
 
-# 2. Pure white splash screen drawable
+# 2. Replace ALL Capacitor default splash.png files (port/land/all densities) with pure white
 drawable_dir = os.path.join(RES_DIR, "drawable")
 os.makedirs(drawable_dir, exist_ok=True)
 shutil.copy("assets/splash.png", os.path.join(drawable_dir, "splash.png"))
+for root, _, files in os.walk(RES_DIR):
+    for fn in files:
+        if fn.lower().startswith("splash") and fn.lower().endswith((".png", ".jpg", ".webp")):
+            shutil.copy("assets/splash.png", os.path.join(root, fn))
+
+# Remove default Capacitor vector foreground XML if present (so adaptive icons use our png)
+for v24_file in [
+    os.path.join(RES_DIR, "drawable-v24", "ic_launcher_foreground.xml"),
+    os.path.join(RES_DIR, "drawable", "ic_launcher_background.xml"),
+]:
+    if os.path.exists(v24_file):
+        os.remove(v24_file)
+
+# Create a real transparent drawable XML for Android 12+ SplashScreen (prevents OS showing any logo)
+with open(os.path.join(drawable_dir, "transparent_splash_icon.xml"), "w", encoding="utf-8") as f:
+    f.write('''<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@android:color/transparent" />
+    <size android:width="1dp" android:height="1dp" />
+</shape>
+''')
 
 # 3. Simple white background & emerald icon background
 values_dir = os.path.join(RES_DIR, "values")
@@ -75,8 +96,8 @@ with open(os.path.join(values_dir, "styles.xml"), "w", encoding="utf-8") as f:
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
         <item name="windowSplashScreenBackground">#FFFFFF</item>
-        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/transparent_splash_icon</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/transparent_splash_icon</item>
         <item name="android:windowBackground">#FFFFFF</item>
         <item name="android:statusBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
@@ -139,6 +160,8 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.media.session.MediaSession;
 import android.os.Build;
 import android.os.IBinder;
@@ -200,12 +223,17 @@ public class MediaPlaybackService extends Service {
 
         builder.setContentTitle(title)
                 .setContentText(subtitle)
+                .setSubText("বৈঠকখানা মিডিয়া")
                 .setSmallIcon(R.mipmap.ic_launcher)
+                .setLargeIcon(BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher))
+                .setColor(Color.parseColor("#059669"))
+                .setShowWhen(false)
                 .setContentIntent(contentPi)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .setCategory(Notification.CATEGORY_TRANSPORT)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .addAction(android.R.drawable.ic_media_pause, "বন্ধ করুন", stopPi)
+                .addAction(android.R.drawable.ic_media_pause, "বিরতি", stopPi)
                 .setStyle(new Notification.MediaStyle()
                         .setMediaSession(mediaSession.getSessionToken())
                         .setShowActionsInCompactView(0));
@@ -452,6 +480,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -517,6 +546,10 @@ public class MainActivity extends BridgeActivity {
                     NOTIF_CHANNEL_ID, "বৈঠকখানা বিজ্ঞপ্তি", NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("নতুন পোস্ট, মেসেজ ও গুরুত্বপূর্ণ আপডেট");
             ch.enableVibration(true);
+            ch.setVibrationPattern(new long[]{0, 110, 70, 90});
+            ch.enableLights(true);
+            ch.setLightColor(Color.parseColor("#059669"));
+            ch.setShowBadge(true);
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.createNotificationChannel(ch);
         }
@@ -536,10 +569,21 @@ public class MainActivity extends BridgeActivity {
                     Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                             ? new Notification.Builder(MainActivity.this, NOTIF_CHANNEL_ID)
                             : new Notification.Builder(MainActivity.this);
-                    b.setContentTitle(title != null ? title : "বৈঠকখানা")
-                            .setContentText(body != null ? body : "নতুন বিজ্ঞপ্তি")
+                    String nTitle = (title != null && !title.trim().isEmpty()) ? title : "বৈঠকখানা";
+                    String nBody = (body != null && !body.trim().isEmpty()) ? body : "নতুন বিজ্ঞপ্তি";
+                    b.setContentTitle(nTitle)
+                            .setContentText(nBody)
+                            .setSubText("বৈঠকখানা")
+                            .setStyle(new Notification.BigTextStyle().bigText(nBody))
                             .setSmallIcon(R.mipmap.ic_launcher)
+                            .setLargeIcon(BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher))
+                            .setColor(Color.parseColor("#059669"))
+                            .setShowWhen(true)
+                            .setWhen(System.currentTimeMillis())
                             .setAutoCancel(true)
+                            .setCategory(Notification.CATEGORY_MESSAGE)
+                            .setVisibility(Notification.VISIBILITY_PUBLIC)
+                            .setDefaults(Notification.DEFAULT_LIGHTS | Notification.DEFAULT_VIBRATE)
                             .setContentIntent(pi)
                             .setPriority(Notification.PRIORITY_HIGH);
 
