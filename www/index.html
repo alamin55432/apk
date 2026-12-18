@@ -158,10 +158,10 @@
 </head>
 <body class="bg-white text-neutral-900 antialiased min-h-screen">
 
-    <div id="appBootLoader" style="position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity 0.35s ease;">
-        <div style="font-size:28px;font-weight:800;letter-spacing:-0.02em;background:linear-gradient(135deg,#10b981,#059669,#047857);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">বৈঠকখানা</div>
-        <div style="display:flex;align-items:center;gap:8px;color:#525252;font-size:13px;font-weight:600;">
-            <span style="width:14px;height:14px;border:2px solid #d1fae5;border-top-color:#059669;border-radius:9999px;display:inline-block;animation:bkBootSpin 0.8s linear infinite;"></span>
+    <div id="appBootLoader" style="position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity 0.15s ease;">
+        <div style="font-size:18px;font-weight:700;letter-spacing:-0.01em;background:linear-gradient(135deg,#10b981,#059669,#047857);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">বৈঠকখানা</div>
+        <div style="display:flex;align-items:center;gap:6px;color:#525252;font-size:11px;font-weight:600;">
+            <span style="width:12px;height:12px;border:2px solid #d1fae5;border-top-color:#059669;border-radius:9999px;display:inline-block;animation:bkBootSpin 0.65s linear infinite;"></span>
             <span>লোড হচ্ছে...</span>
         </div>
         <style>@keyframes bkBootSpin{to{transform:rotate(360deg)}}</style>
@@ -9505,8 +9505,8 @@
             return `
                 <header class="bg-white border-b border-neutral-200 fixed top-0 left-0 right-0 z-40">
                     <div class="max-w-3xl mx-auto px-4 py-3 flex justify-between items-center gap-2">
-                        <div class="cursor-pointer flex items-center gap-2.5 min-w-0" onclick="openFirstStory()" title="প্রথম স্টোরি দেখুন">
-                            <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-700 text-white flex items-center justify-center font-bold text-xs shadow-sm flex-shrink-0">বৈ</span>
+                        <div class="cursor-pointer flex items-center gap-2.5 min-w-0" onclick="openFirstStory()" title="প্রথম স্টোরিতে যান">
+                            <span style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#10b981 0%,#059669 55%,#047857 100%);color:#ffffff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;line-height:1;box-shadow:0 1px 3px rgba(5,150,105,0.28);flex-shrink:0;">বৈ</span>
                             <span class="text-xl font-bold text-neutral-900 tracking-tight truncate">বৈঠকখানা</span>
                         </div>
                         <div class="flex items-center space-x-3 sm:space-x-3.5 flex-shrink-0">
@@ -10079,10 +10079,17 @@
         }
 
         function openFirstStory() {
-            const firstId = (Array.isArray(fixedStories) && fixedStories[0] && fixedStories[0].id) ? fixedStories[0].id : 'st1';
+            state.activeStoryModalId = null;
+            storyIndex = 0;
             if (state.currentView !== 'home') state.currentView = 'home';
-            state.activeStoryModalId = firstId;
             render();
+            requestAnimationFrame(() => {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                const firstCard = document.querySelector('[onclick*="openStoryModal(\'st1\'"], [data-story-id="st1"]');
+                if (firstCard && firstCard.parentElement) {
+                    firstCard.parentElement.scrollTo({ left: 0, behavior: 'smooth' });
+                }
+            });
         }
         window.openFirstStory = openFirstStory;
 
@@ -17332,7 +17339,7 @@
             syncTvDock();
             syncPostMediaLayer();
             wakeTvControls();
-            if (typeof hideAppBootLoader === 'function') setTimeout(hideAppBootLoader, 80);
+            if (typeof hideAppBootLoader === 'function') hideAppBootLoader();
         }
 
         function hideAppBootLoader() {
@@ -17340,10 +17347,10 @@
             if (!el || el.dataset.hiding) return;
             el.dataset.hiding = '1';
             el.style.opacity = '0';
-            setTimeout(() => { try { el.remove(); } catch (e) {} }, 380);
+            setTimeout(() => { try { el.remove(); } catch (e) {} }, 180);
         }
-        window.addEventListener('load', () => setTimeout(hideAppBootLoader, 250));
-        setTimeout(hideAppBootLoader, 2200);
+        window.addEventListener('DOMContentLoaded', () => setTimeout(hideAppBootLoader, 120));
+        setTimeout(hideAppBootLoader, 900);
 
         window.addEventListener('resize', () => { syncTvDock(); syncPostMediaLayer(); });
         window.addEventListener('scroll', () => {
