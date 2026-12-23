@@ -53,6 +53,12 @@ with open(os.path.join(drawable_dir, "transparent_splash_icon.xml"), "w", encodi
 </shape>
 ''')
 
+# 2b. Copy custom sweet bird notification chime into res/raw/
+raw_dir = os.path.join(RES_DIR, "raw")
+os.makedirs(raw_dir, exist_ok=True)
+if os.path.exists("assets/bird_chime.wav"):
+    shutil.copy("assets/bird_chime.wav", os.path.join(raw_dir, "bird_chime.wav"))
+
 # 3. Simple white background & emerald icon background
 values_dir = os.path.join(RES_DIR, "values")
 os.makedirs(values_dir, exist_ok=True)
@@ -141,7 +147,8 @@ service_xml = """
             android:name=".MediaPlaybackService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="false" />
 """
 if "MediaPlaybackService" not in manifest:
     manifest = manifest.replace("</application>", service_xml + "    </application>", 1)
@@ -272,6 +279,12 @@ public class MediaPlaybackService extends Service {
             mediaSession.release();
         }
         super.onDestroy();
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // Keep media playing in background / lock screen even when app task is closed
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override
@@ -492,7 +505,9 @@ import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    public static final String NOTIF_CHANNEL_ID = "boithokkhana_alerts";
+    public static final String NOTIF_CHANNEL_ID = "boithokkhana_alerts_v2";
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsReady = false;
     private int alertCounter = 2000;
 
     @Override
@@ -500,6 +515,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         getWindow().getDecorView().setBackgroundColor(Color.WHITE);
         createAlertChannel();
+        initNativeTts();
         requestNotifPermission();
 
         if (getBridge() != null && getBridge().getWebView() != null) {
@@ -540,6 +556,27 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private void initNativeTts() {
+        try {
+            tts = new android.speech.tts.TextToSpeech(this, status -> {
+                if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                    ttsReady = true;
+                }
+            });
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    public void onDestroy() {
+        try {
+            if (tts != null) {
+                tts.stop();
+                tts.shutdown();
+            }
+        } catch (Exception ignored) {}
+        super.onDestroy();
+    }
+
     private void createAlertChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(
@@ -550,6 +587,15 @@ public class MainActivity extends BridgeActivity {
             ch.enableLights(true);
             ch.setLightColor(Color.parseColor("#059669"));
             ch.setShowBadge(true);
+            try {
+                android.net.Uri soundUri = android.net.Uri.parse(
+                        "android.resource://" + getPackageName() + "/" + R.raw.bird_chime);
+                android.media.AudioAttributes aa = new android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build();
+                ch.setSound(soundUri, aa);
+            } catch (Exception ignored) {}
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.createNotificationChannel(ch);
         }
@@ -584,6 +630,7 @@ public class MainActivity extends BridgeActivity {
                             .setCategory(Notification.CATEGORY_MESSAGE)
                             .setVisibility(Notification.VISIBILITY_PUBLIC)
                             .setDefaults(Notification.DEFAULT_LIGHTS | Notification.DEFAULT_VIBRATE)
+                            .setSound(android.net.Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.bird_chime))
                             .setContentIntent(pi)
                             .setPriority(Notification.PRIORITY_HIGH);
 
@@ -621,6 +668,106 @@ public class MainActivity extends BridgeActivity {
                     startActivity(i);
                 } catch (Exception ignored) {}
             });
+        }
+
+        @JavascriptInterface
+        public void speakText(String text, String lang) {
+            runOnUiThread(() -> {
+                try {
+                    if (!ttsReady || tts == null || text == null || text.trim().isEmpty()) return;
+                    java.util.Locale loc = (lang != null && lang.toLowerCase().startsWith("ar"))
+                            ? new java.util.Locale("ar", "SA")
+                            : new java.util.Locale("bn", "BD");
+                    tts.setLanguage(loc);
+                    tts.setSpeechRate(lang != null && lang.toLowerCase().startsWith("ar") ? 0.85f : 0.95f);
+                    tts.speak(text.trim(), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "bk_fc_" + System.currentTimeMillis());
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void stopSpeech() {
+            runOnUiThread(() -> {
+                try {
+                    if (tts != null) tts.stop();
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public String fetchTextNative(String targetUrl) {
+            // CORS-free direct HTTP fetch for Bangladeshi news portals & bangla-kobita.com
+            if (targetUrl == null || !targetUrl.startsWith("http")) return "";
+            java.net.HttpURLConnection conn = null;
+            try {
+                java.net.URL url = new java.net.URL(targetUrl);
+                conn = (java.net.HttpURLConnection) url.openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(7000);
+                conn.setReadTimeout(9000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36");
+                int code = conn.getResponseCode();
+                if (code >= 200 && code < 400) {
+                    java.io.BufferedReader br = new java.io.BufferedReader(
+                            new java.io.InputStreamReader(conn.getInputStream(), "UTF-8"));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null && sb.length() < 400000) {
+                        sb.append(line).append("\n");
+                    }
+                    br.close();
+                    return sb.toString();
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+            return "";
+        }
+
+        @JavascriptInterface
+        public String downloadPdfBase64(String targetUrl) {
+            // CORS-free direct PDF download (handles Google Drive redirects & confirms %PDF header)
+            if (targetUrl == null || !targetUrl.startsWith("http")) return "";
+            String curUrl = targetUrl;
+            for (int hop = 0; hop < 4; hop++) {
+                java.net.HttpURLConnection conn = null;
+                try {
+                    java.net.URL url = new java.net.URL(curUrl);
+                    conn = (java.net.HttpURLConnection) url.openConnection();
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setConnectTimeout(10000);
+                    conn.setReadTimeout(20000);
+                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36");
+                    int code = conn.getResponseCode();
+                    if (code >= 300 && code < 400) {
+                        String loc = conn.getHeaderField("Location");
+                        if (loc != null && loc.startsWith("http")) { curUrl = loc; continue; }
+                    }
+                    if (code >= 200 && code < 300) {
+                        java.io.InputStream is = conn.getInputStream();
+                        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[8192];
+                        int n;
+                        int total = 0;
+                        while ((n = is.read(buf)) != -1 && total < 20 * 1024 * 1024) {
+                            bos.write(buf, 0, n);
+                            total += n;
+                        }
+                        is.close();
+                        byte[] data = bos.toByteArray();
+                        if (data.length > 500 && data[0] == 0x25 && data[1] == 0x50 && data[2] == 0x44 && data[3] == 0x46) {
+                            return android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP);
+                        }
+                    }
+                    break;
+                } catch (Exception ignored) {
+                    break;
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }
+            return "";
         }
 
         @JavascriptInterface

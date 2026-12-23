@@ -1,6 +1,6 @@
-const APP_CACHE = 'boithokkhana-app-v2';
+const APP_CACHE = 'boithokkhana-app-v3';
 const PDF_CACHE = 'boithokkhana-pdf-v2';
-const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const CORE_ASSETS = ['./', './index.html', './quran.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
