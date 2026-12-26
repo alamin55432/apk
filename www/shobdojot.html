@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>শব্দের খেলা — বৈঠকখানা</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap');
+
+    :root {
+      --bg: #f1f6f3;
+      --surface: #ffffff;
+      --em-900: #064e3b;
+      --em-800: #065f46;
+      --em-700: #047857;
+      --em-600: #059669;
+      --em-500: #10b981;
+      --em-200: #a7f3d0;
+      --em-100: #d1fae5;
+      --em-50: #ecfdf5;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #dbe4de;
+      --block: #e2ebe6;
+      --err-bg: #fee2e2;
+      --err-tx: #991b1b;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+      background: #f8fbf9;
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    .sk-shell {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px 12px 36px;
+    }
+
+    /* Optional top bar when opened directly */
+    .sk-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .sk-brand { display: flex; align-items: center; gap: 10px; }
+    .sk-logo {
+      width: 36px; height: 36px; border-radius: 12px;
+      background: linear-gradient(135deg, #10b981 0%, #059669 55%, #047857 100%);
+      color: #fff; font-weight: 700; font-size: 15px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .sk-back {
+      text-decoration: none;
+      background: var(--surface);
+      color: var(--em-800);
+      border: 1px solid var(--em-200);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    /* Emerald Banner Header */
+    .sk-hero {
+      background: linear-gradient(135deg, #065f46 0%, #047857 55%, #0d9488 100%);
+      color: #fff;
+      border-radius: 22px;
+      padding: 15px 18px;
+      box-shadow: 0 8px 22px rgba(4, 120, 87, 0.16);
+      margin-bottom: 14px;
+    }
+    .sk-hero-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .sk-hero-title { font-size: 19px; font-weight: 700; margin: 0; line-height: 1.25; }
+    .sk-hero-sub { font-size: 12px; color: #d1fae5; margin: 2px 0 0; }
+    .sk-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .sk-pill {
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #fff;
+    }
+    .sk-pill-white { background: #fff; color: var(--em-800); border-color: #fff; }
+    .sk-bar {
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      overflow: hidden;
+      margin-top: 12px;
+    }
+    .sk-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: #6ee7b7;
+      transition: width 0.25s ease;
+    }
+
+    /* Centered Board Card */
+    .sk-board-card {
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      padding: 8px 4px 10px;
+      box-shadow: none;
+      margin-bottom: 12px;
+    }
+
+    .cw-board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 4px;
+      background: transparent;
+      width: 100%;
+      max-width: 344px;
+      margin: 0 auto;
+      user-select: none;
+    }
+
+    .cw-cell {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: clamp(0.95rem, 3.2vw, 1.25rem);
+      line-height: 1;
+      transition: background-color 0.12s ease, box-shadow 0.12s ease, transform 0.1s ease;
+    }
+
+    .cw-block {
+      background: #e9f2ec;
+      opacity: 0.6;
+      border-radius: 10px;
+    }
+
+    .cw-open {
+      background: #f8fbf9;
+      border: 1.5px solid #cbd5e1;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .cw-open:hover { border-color: var(--em-500); }
+
+    .cw-in-word {
+      background: var(--em-50) !important;
+      border-color: var(--em-200) !important;
+    }
+
+    .cw-active {
+      background: var(--em-100) !important;
+      border-color: var(--em-600) !important;
+      box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.2);
+      z-index: 2;
+      transform: scale(1.03);
+    }
+
+    .cw-correct {
+      background: #dcfce7 !important;
+      border-color: #16a34a !important;
+      color: #065f46 !important;
+    }
+
+    .cw-wrong {
+      background: var(--err-bg) !important;
+      border-color: #dc2626 !important;
+      color: var(--err-tx) !important;
+    }
+
+    .cw-revealed {
+      color: var(--em-700) !important;
+      border-color: #0d9488 !important;
+      background: #f0fdfa !important;
+    }
+
+    .cw-input {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      outline: none;
+      background: transparent;
+      text-align: center;
+      font: inherit;
+      color: inherit;
+      padding: 6px 0 0 0;
+      margin: 0;
+      cursor: pointer;
+      caret-color: var(--em-600);
+    }
+
+    .cw-num {
+      position: absolute;
+      top: 3px;
+      left: 5px;
+      font-size: clamp(0.5rem, 1.5vw, 0.62rem);
+      font-weight: 700;
+      color: var(--em-800);
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    /* Active Clue Dock (Below the grid!) */
+    .sk-clue-dock {
+      margin-top: 14px;
+      background: #ecfdf5;
+      border: 0;
+      border-left: 0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sk-dir-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 0;
+      background: var(--em-50);
+      color: var(--em-800);
+      font-weight: 700;
+      font-size: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .sk-dir-btn:hover { background: var(--em-100); }
+    .sk-clue-center { flex: 1; min-width: 0; }
+    .sk-clue-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+    .sk-clue-badge {
+      background: var(--em-600);
+      color: #fff;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .sk-clue-tag {
+      font-size: 11px;
+      color: var(--em-800);
+      font-weight: 600;
+    }
+    .sk-clue-text {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.4;
+    }
+
+    /* Action Pills */
+    .sk-actions {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    @media (max-width: 460px) {
+      .sk-actions { grid-template-columns: repeat(2, 1fr); }
+    }
+    .sk-btn {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 9px 8px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .sk-btn:hover { background: #eef2f6; }
+    .sk-btn-em {
+      background: var(--em-600);
+      border-color: var(--em-700);
+      color: #fff;
+    }
+    .sk-btn-em:hover { background: var(--em-700); }
+    .sk-btn-soft {
+      background: var(--em-50);
+      border-color: var(--em-200);
+      color: var(--em-800);
+    }
+    .sk-btn-soft:hover { background: var(--em-100); }
+    .sk-btn-rose {
+      background: #fff;
+      border-color: #fecaca;
+      color: #b91c1c;
+    }
+    .sk-btn-rose:hover { background: #fef2f2; }
+
+    /* Tabbed Clues Card at Bottom */
+    .sk-clues-card {
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      padding: 6px 2px 0;
+      box-shadow: none;
+    }
+    .sk-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #eaf4ee;
+      padding: 4px;
+      border-radius: 14px;
+      margin-bottom: 12px;
+    }
+    .sk-tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .sk-tab.active {
+      background: #fff;
+      color: var(--em-800);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .sk-clue-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 560px) {
+      .sk-clue-grid { grid-template-columns: 1fr; }
+    }
+    .clue-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1.5px solid #e2e8f0;
+      background: #fcfefd;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .clue-row:hover { border-color: var(--em-200); background: var(--em-50); }
+    .clue-row.active {
+      border-color: var(--em-600);
+      background: var(--em-50);
+    }
+    .clue-row.solved {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+      opacity: 0.72;
+    }
+    .clue-row.solved .clue-label { text-decoration: line-through; }
+    .clue-num {
+      min-width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      background: var(--em-100);
+      color: var(--em-800);
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .clue-row.active .clue-num { background: var(--em-600); color: #fff; }
+    .clue-label { font-size: 13px; color: var(--ink); line-height: 1.38; font-weight: 500; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--em-900);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      display: none;
+    }
+    #toast.show { display: block; }
+
+    /* Modal */
+    .sk-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.45);
+      padding: 16px;
+    }
+    .sk-modal.open { display: flex; }
+    .sk-modal-card {
+      background: #fff;
+      width: 100%;
+      max-width: 360px;
+      border-radius: 24px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.2);
+    }
+    .sk-modal-icon {
+      width: 56px; height: 56px; margin: 0 auto 10px;
+      border-radius: 18px; background: var(--em-100);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px;
+    }
+    .sk-help-note {
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast"></div>
+
+  <div class="sk-shell">
+    <div id="skTopbar" class="sk-topbar">
+      <div class="sk-brand">
+        <div class="sk-logo">বৈ</div>
+        <div>
+          <div style="font-size:16px;font-weight:700;line-height:1.15;">শব্দের খেলা</div>
+          <div style="font-size:11px;color:#047857;font-weight:600;">বৈঠকখানার প্রতিদিনের ধাঁধা</div>
+        </div>
+      </div>
+      <a href="./index.html" class="sk-back">← বৈঠকখানা</a>
+    </div>
+
+    <div class="sk-board-card">
+      <div id="cwBoard" class="cw-board" role="grid" aria-label="শব্দের খেলা ছক"></div>
+
+      <div class="sk-clue-dock" style="justify-content:space-between;align-items:center;gap:10px;">
+        <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;"><span id="activeDirIcon" style="width:28px;height:28px;border-radius:999px;background:#d1fae5;color:#047857;font-size:15px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="দিক">→</span><p id="activeClueText" class="sk-clue-text" style="flex:1;min-width:0;margin:0;"></p></div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button id="btnInlineCheck" type="button" class="sk-dir-btn" title="যাচাই করুন" aria-label="যাচাই করুন" style="background:#d1fae5;color:#047857;">✓</button>
+          <button id="btnOpenClues" type="button" class="sk-dir-btn" title="সব ক্লু দেখুন" aria-label="সব ক্লু দেখুন" style="background:#ccfbf1;color:#0f766e;font-size:15px;">☰</button>
+          <button id="btnResetInline" type="button" class="sk-dir-btn" title="আবার শুরু" aria-label="আবার শুরু" style="background:#e2e8f0;color:#334155;">↺</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- All Clues Popup Modal -->
+  <div id="cluesModal" class="sk-modal">
+    <div class="sk-modal-card" style="max-width:460px;text-align:left;padding:18px;max-height:82vh;display:flex;flex-direction:column;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+        <h3 style="margin:0;font-size:16px;font-weight:700;color:#064e3b;">সব ক্লু</h3>
+        <button id="btnCloseClues" type="button" class="sk-dir-btn" style="background:#f1f5f9;color:#334155;width:30px;height:30px;font-size:14px;" aria-label="বন্ধ করুন">✕</button>
+      </div>
+      <div class="sk-tabs" style="margin-bottom:10px;">
+        <button id="tabAcross" type="button" class="sk-tab active">বাঁ থেকে ডানে →</button>
+        <button id="tabDown" type="button" class="sk-tab">ওপর থেকে নিচে ↓</button>
+      </div>
+      <div style="overflow-y:auto;padding-right:2px;flex:1;">
+        <div id="acrossList" class="sk-clue-grid" style="grid-template-columns:1fr;"></div>
+        <div id="downList" class="sk-clue-grid" style="display:none;grid-template-columns:1fr;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="winModal" class="sk-modal">
+    <div class="sk-modal-card">
+      <div class="sk-modal-icon">🏆</div>
+      <h2 style="margin:0 0 6px;font-size:21px;color:#064e3b;">অভিনন্দন! সম্পূর্ণ সমাধান</h2>
+      <p style="margin:0 0 16px;font-size:13px;color:#64748b;">আজকের সবগুলো শব্দ সঠিকভাবে পূরণ করেছেন। আগামীকাল নতুন পর্ব আসবে!</p>
+      <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:12px;margin-bottom:16px;">
+        <div style="font-size:11px;color:#64748b;font-weight:600;">মোট সমাধানকৃত শব্দ</div>
+        <div id="winWordsText" style="font-size:20px;font-weight:700;color:#047857;">০টি</div>
+      </div>
+      <button id="btnPlayAgain" type="button" class="sk-btn sk-btn-em" style="width:100%;padding:11px;">আবার খেলুন</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const DAILY_PUZZLES = [{"title": "শব্দের খেলা • পর্ব 7", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 7, "cols": 7, "words": [{"answer": "আকাশ", "tokens": ["আ", "কা", "শ"], "clue": "পৃথিবীর ওপর বিস্তৃত নীল শূন্যমণ্ডল।", "tag": "প্রকৃতি", "dir": "A", "r": 1, "c": 1, "num": 2}, {"answer": "চাঁদ", "tokens": ["চাঁ", "দ"], "clue": "পৃথিবীর একমাত্র প্রাকৃতিক উপগ্রহ।", "tag": "বিজ্ঞান", "dir": "A", "r": 2, "c": 0, "num": 3}, {"answer": "বগুড়া", "tokens": ["ব", "গু", "ড়া"], "clue": "মহাস্থানগড় ও দইয়ের জন্য পরিচিত জেলা।", "tag": "বাংলাদেশ", "dir": "A", "r": 2, "c": 4, "num": 4}, {"answer": "মসজিদ", "tokens": ["ম", "স", "জি", "দ"], "clue": "মুসলিমদের সম্মিলিত ইবাদতের স্থান।", "tag": "ইসলাম", "dir": "A", "r": 3, "c": 1, "num": 5}, {"answer": "সকাল", "tokens": ["স", "কা", "ল"], "clue": "সূর্যোদয়ের পরের মনোরম সময়।", "tag": "সাধারণ", "dir": "A", "r": 5, "c": 1, "num": 7}, {"answer": "নৌকা", "tokens": ["নৌ", "কা"], "clue": "নদীপথে চলাচলের ঐতিহ্যবাহী যান।", "tag": "বাংলাদেশ", "dir": "D", "r": 0, "c": 2, "num": 1}, {"answer": "আদম", "tokens": ["আ", "দ", "ম"], "clue": "মানবজাতির আদি পিতা ও প্রথম নবী (আ.)।", "tag": "ইসলাম", "dir": "D", "r": 1, "c": 1, "num": 2}, {"answer": "বদর", "tokens": ["ব", "দ", "র"], "clue": "দ্বিতীয় হিজরিতে সংঘটিত ইসলামের প্রথম ঐতিহাসিক যুদ্ধ।", "tag": "ইসলাম", "dir": "D", "r": 2, "c": 4, "num": 4}, {"answer": "সদকা", "tokens": ["স", "দ", "কা"], "clue": "আল্লাহর সন্তুষ্টির জন্য স্বেচ্ছায় দান।", "tag": "ইসলাম", "dir": "D", "r": 3, "c": 2, "num": 6}, {"answer": "সত্য", "tokens": ["স", "ত্য"], "clue": "মিথ্যার বিপরীত ও মানুষের মহৎ গুণ।", "tag": "নীতি", "dir": "D", "r": 5, "c": 1, "num": 7}]}, {"title": "শব্দের খেলা • পর্ব 11", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 5, "cols": 7, "words": [{"answer": "কবিতা", "tokens": ["ক", "বি", "তা"], "clue": "ছন্দময় ও ভাবপূর্ণ সাহিত্যরচনা।", "tag": "সাহিত্য", "dir": "A", "r": 0, "c": 4, "num": 1}, {"answer": "বরিশাল", "tokens": ["ব", "রি", "শা", "ল"], "clue": "ধান-নদী-খালের দেশ খ্যাত বিভাগীয় শহর।", "tag": "বাংলাদেশ", "dir": "A", "r": 1, "c": 1, "num": 2}, {"answer": "মদিনা", "tokens": ["ম", "দি", "না"], "clue": "মসজিদে নববী অবস্থিত পবিত্র নগরী।", "tag": "ইসলাম", "dir": "A", "r": 2, "c": 4, "num": 5}, {"answer": "শাপলা", "tokens": ["শা", "প", "লা"], "clue": "বাংলাদেশের জাতীয় ফুল।", "tag": "বাংলাদেশ", "dir": "A", "r": 3, "c": 0, "num": 7}, {"answer": "তওবা", "tokens": ["ত", "ও", "বা"], "clue": "গুনাহের পর অনুতপ্ত হয়ে আল্লাহর কাছে ক্ষমা প্রার্থনা।", "tag": "ইসলাম", "dir": "A", "r": 4, "c": 2, "num": 8}, {"answer": "কলম", "tokens": ["ক", "ল", "ম"], "clue": "লেখার জন্য ব্যবহৃত নিত্যপ্রয়োজনীয় উপকরণ।", "tag": "সাধারণ", "dir": "D", "r": 0, "c": 4, "num": 1}, {"answer": "রিসালাত", "tokens": ["রি", "সা", "লা", "ত"], "clue": "নবী-রাসুলগণের প্রতি আল্লাহর বাণী পৌঁছে দেওয়ার দায়িত্ব।", "tag": "ইসলাম", "dir": "D", "r": 1, "c": 2, "num": 3}, {"answer": "আশা", "tokens": ["আ", "শা"], "clue": "ভালো কিছুর প্রত্যাশা।", "tag": "নীতি", "dir": "D", "r": 2, "c": 0, "num": 4}, {"answer": "দিন", "tokens": ["দি", "ন"], "clue": "সকাল থেকে সন্ধ্যা পর্যন্ত আলোকিত সময়।", "tag": "সাধারণ", "dir": "D", "r": 2, "c": 5, "num": 6}]}, {"title": "শব্দের খেলা • পর্ব 12", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 7, "cols": 7, "words": [{"answer": "বসন্ত", "tokens": ["ব", "স", "ন্ত"], "clue": "ঋতুরাজ হিসেবে পরিচিত বাংলা ষষ্ঠ ঋতু।", "tag": "সাধারণ", "dir": "A", "r": 0, "c": 4, "num": 1}, {"answer": "যমুনা", "tokens": ["য", "মু", "না"], "clue": "উত্তরাঞ্চলের বিশাল ও প্রশস্ত নদী।", "tag": "বাংলাদেশ", "dir": "A", "r": 1, "c": 0, "num": 2}, {"answer": "শাপলা", "tokens": ["শা", "প", "লা"], "clue": "বাংলাদেশের জাতীয় ফুল।", "tag": "বাংলাদেশ", "dir": "A", "r": 2, "c": 4, "num": 4}, {"answer": "নজরুল", "tokens": ["ন", "জ", "রু", "ল"], "clue": "বাংলাদেশের জাতীয় ও বিদ্রোহী কবি।", "tag": "সাহিত্য", "dir": "A", "r": 3, "c": 1, "num": 5}, {"answer": "তাওহিদ", "tokens": ["তা", "ও", "হি", "দ"], "clue": "আল্লাহর একত্ববাদে বিশ্বাস স্থাপন।", "tag": "ইসলাম", "dir": "A", "r": 5, "c": 0, "num": 6}, {"answer": "বরিশাল", "tokens": ["ব", "রি", "শা", "ল"], "clue": "ধান-নদী-খালের দেশ খ্যাত বিভাগীয় শহর।", "tag": "বাংলাদেশ", "dir": "D", "r": 0, "c": 4, "num": 1}, {"answer": "নামাজ", "tokens": ["না", "মা", "জ"], "clue": "ইসলামের দ্বিতীয় স্তম্ভ ও প্রতিদিনের ফরজ ইবাদত।", "tag": "ইসলাম", "dir": "D", "r": 1, "c": 2, "num": 3}, {"answer": "নরওয়ে", "tokens": ["ন", "র", "ও", "য়ে"], "clue": "যে ইউরোপীয় দেশ থেকে নোবেল শান্তি পুরস্কার দেওয়া হয়।", "tag": "বিশ্ব", "dir": "D", "r": 3, "c": 1, "num": 5}, {"answer": "দয়া", "tokens": ["দ", "য়া"], "clue": "অন্যের কষ্টে সহানুভূতিশীল হওয়ার গুণ।", "tag": "নীতি", "dir": "D", "r": 5, "c": 3, "num": 7}]}, {"title": "শব্দের খেলা • পর্ব 14", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 7, "cols": 7, "words": [{"answer": "বসন্ত", "tokens": ["ব", "স", "ন্ত"], "clue": "ঋতুরাজ হিসেবে পরিচিত বাংলা ষষ্ঠ ঋতু।", "tag": "সাধারণ", "dir": "A", "r": 0, "c": 2, "num": 1}, {"answer": "আজান", "tokens": ["আ", "জা", "ন"], "clue": "নামাজের সময় হলে মুসল্লিদের আহ্বানের ঘোষণা।", "tag": "ইসলাম", "dir": "A", "r": 1, "c": 0, "num": 2}, {"answer": "নজরুল", "tokens": ["ন", "জ", "রু", "ল"], "clue": "বাংলাদেশের জাতীয় ও বিদ্রোহী কবি।", "tag": "সাহিত্য", "dir": "A", "r": 3, "c": 1, "num": 5}, {"answer": "নামাজ", "tokens": ["না", "মা", "জ"], "clue": "ইসলামের দ্বিতীয় স্তম্ভ ও প্রতিদিনের ফরজ ইবাদত।", "tag": "ইসলাম", "dir": "A", "r": 4, "c": 4, "num": 7}, {"answer": "ইরান", "tokens": ["ই", "রা", "ন"], "clue": "মধ্যপ্রাচ্যের প্রাচীন পারস্য সভ্যতার দেশ।", "tag": "বিশ্ব", "dir": "A", "r": 6, "c": 4, "num": 9}, {"answer": "বন", "tokens": ["ব", "ন"], "clue": "অসংখ্য গাছপালা ঘেরা সবুজ এলাকা।", "tag": "প্রকৃতি", "dir": "D", "r": 0, "c": 2, "num": 1}, {"answer": "জাপান", "tokens": ["জা", "পা", "ন"], "clue": "সূর্যোদয়ের দেশ হিসেবে পরিচিত পূর্ব এশিয়ার রাষ্ট্র।", "tag": "বিশ্ব", "dir": "D", "r": 1, "c": 1, "num": 3}, {"answer": "খুলনা", "tokens": ["খু", "ল", "না"], "clue": "সুন্দরবনের নিকটবর্তী বাংলাদেশের বিভাগীয় শহর।", "tag": "বাংলাদেশ", "dir": "D", "r": 2, "c": 4, "num": 4}, {"answer": "হজ", "tokens": ["হ", "জ"], "clue": "ইসলামের পঞ্চম স্তম্ভ ও মক্কায় পালনকৃত ইবাদত।", "tag": "ইসলাম", "dir": "D", "r": 3, "c": 6, "num": 6}, {"answer": "মাগুরা", "tokens": ["মা", "গু", "রা"], "clue": "বাংলাদেশের খুলনা বিভাগের একটি জেলা।", "tag": "বাংলাদেশ", "dir": "D", "r": 4, "c": 5, "num": 8}]}, {"title": "শব্দের খেলা • পর্ব 25", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 6, "cols": 7, "words": [{"answer": "কলম", "tokens": ["ক", "ল", "ম"], "clue": "লেখার জন্য ব্যবহৃত নিত্যপ্রয়োজনীয় উপকরণ।", "tag": "সাধারণ", "dir": "A", "r": 1, "c": 1, "num": 3}, {"answer": "সদর", "tokens": ["স", "দ", "র"], "clue": "জেলার মূল বা প্রধান এলাকা।", "tag": "বাংলাদেশ", "dir": "A", "r": 2, "c": 4, "num": 4}, {"answer": "তাওহিদ", "tokens": ["তা", "ও", "হি", "দ"], "clue": "আল্লাহর একত্ববাদে বিশ্বাস স্থাপন।", "tag": "ইসলাম", "dir": "A", "r": 3, "c": 1, "num": 5}, {"answer": "কাতার", "tokens": ["কা", "তা", "র"], "clue": "মধ্যপ্রাচ্যের গ্যাসসমৃদ্ধ উপসাগরীয় দেশ।", "tag": "বিশ্ব", "dir": "A", "r": 4, "c": 4, "num": 7}, {"answer": "ভুটান", "tokens": ["ভু", "টা", "ন"], "clue": "বজ্র ড্রাগনের দেশ।", "tag": "বিশ্ব", "dir": "A", "r": 5, "c": 0, "num": 8}, {"answer": "ফল", "tokens": ["ফ", "ল"], "clue": "গাছে জন্মানো পুষ্টিকর ও সুস্বাদু খাদ্য।", "tag": "সাধারণ", "dir": "D", "r": 0, "c": 2, "num": 1}, {"answer": "উহুদ", "tokens": ["উ", "হু", "দ"], "clue": "তৃতীয় হিজরিতে সংঘটিত ঐতিহাসিক প্রান্তর ও যুদ্ধ।", "tag": "ইসলাম", "dir": "D", "r": 0, "c": 5, "num": 2}, {"answer": "কবিতা", "tokens": ["ক", "বি", "তা"], "clue": "ছন্দময় ও ভাবপূর্ণ সাহিত্যরচনা।", "tag": "সাহিত্য", "dir": "D", "r": 1, "c": 1, "num": 3}, {"answer": "সদকা", "tokens": ["স", "দ", "কা"], "clue": "আল্লাহর সন্তুষ্টির জন্য স্বেচ্ছায় দান।", "tag": "ইসলাম", "dir": "D", "r": 2, "c": 4, "num": 4}, {"answer": "ওমান", "tokens": ["ও", "মা", "ন"], "clue": "মধ্যপ্রাচ্যের একটি দেশ, রাজধানী মাস্কাট।", "tag": "বিশ্ব", "dir": "D", "r": 3, "c": 2, "num": 6}]}, {"title": "শব্দের খেলা • পর্ব 40", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 7, "cols": 7, "words": [{"answer": "রোজা", "tokens": ["রো", "জা"], "clue": "রমজান মাসে সূর্যোদয় থেকে সূর্যাস্ত পর্যন্ত পানাহার থেকে বিরতি।", "tag": "ইসলাম", "dir": "A", "r": 0, "c": 5, "num": 1}, {"answer": "শরত", "tokens": ["শ", "র", "ত"], "clue": "কাশফুল ও শিউলির ঋতু।", "tag": "সাধারণ", "dir": "A", "r": 2, "c": 4, "num": 4}, {"answer": "ইফতার", "tokens": ["ই", "ফ", "তা", "র"], "clue": "সূর্যাস্তের সময় রোজা ভঙ্গ করার খাবার।", "tag": "ইসলাম", "dir": "A", "r": 3, "c": 1, "num": 5}, {"answer": "ধান", "tokens": ["ধা", "ন"], "clue": "বাংলাদেশের প্রধান খাদ্যশস্য।", "tag": "বাংলাদেশ", "dir": "A", "r": 5, "c": 0, "num": 7}, {"answer": "সদকা", "tokens": ["স", "দ", "কা"], "clue": "আল্লাহর সন্তুষ্টির জন্য স্বেচ্ছায় দান।", "tag": "ইসলাম", "dir": "A", "r": 6, "c": 2, "num": 8}, {"answer": "জাকাত", "tokens": ["জা", "কা", "ত"], "clue": "ইসলামের তৃতীয় স্তম্ভ; নিসাব পরিমাণ সম্পদের নির্ধারিত দান।", "tag": "ইসলাম", "dir": "D", "r": 0, "c": 6, "num": 2}, {"answer": "মিশর", "tokens": ["মি", "শ", "র"], "clue": "পিরামিড ও নীল নদের জন্য বিখ্যাত দেশ।", "tag": "বিশ্ব", "dir": "D", "r": 1, "c": 4, "num": 3}, {"answer": "ইমান", "tokens": ["ই", "মা", "ন"], "clue": "অন্তরে দৃঢ় বিশ্বাস, মুখে স্বীকৃতি ও কর্মে বাস্তবায়ন।", "tag": "ইসলাম", "dir": "D", "r": 3, "c": 1, "num": 5}, {"answer": "তাওহিদ", "tokens": ["তা", "ও", "হি", "দ"], "clue": "আল্লাহর একত্ববাদে বিশ্বাস স্থাপন।", "tag": "ইসলাম", "dir": "D", "r": 3, "c": 3, "num": 6}]}, {"title": "শব্দের খেলা • পর্ব 60", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 7, "cols": 5, "words": [{"answer": "রিসালাত", "tokens": ["রি", "সা", "লা", "ত"], "clue": "নবী-রাসুলগণের প্রতি আল্লাহর বাণী পৌঁছে দেওয়ার দায়িত্ব।", "tag": "ইসলাম", "dir": "A", "r": 1, "c": 1, "num": 2}, {"answer": "নরওয়ে", "tokens": ["ন", "র", "ও", "য়ে"], "clue": "যে ইউরোপীয় দেশ থেকে নোবেল শান্তি পুরস্কার দেওয়া হয়।", "tag": "বিশ্ব", "dir": "A", "r": 3, "c": 1, "num": 4}, {"answer": "হজ", "tokens": ["হ", "জ"], "clue": "ইসলামের পঞ্চম স্তম্ভ ও মক্কায় পালনকৃত ইবাদত।", "tag": "ইসলাম", "dir": "A", "r": 4, "c": 0, "num": 6}, {"answer": "নদী", "tokens": ["ন", "দী"], "clue": "প্রাকৃতিক জলধারা যা সাগরে গিয়ে মেশে।", "tag": "প্রকৃতি", "dir": "A", "r": 5, "c": 3, "num": 7}, {"answer": "কলম", "tokens": ["ক", "ল", "ম"], "clue": "লেখার জন্য ব্যবহৃত নিত্যপ্রয়োজনীয় উপকরণ।", "tag": "সাধারণ", "dir": "A", "r": 6, "c": 0, "num": 8}, {"answer": "রাত", "tokens": ["রা", "ত"], "clue": "সূর্যাস্তের পরের অন্ধকার সময়।", "tag": "সাধারণ", "dir": "D", "r": 0, "c": 4, "num": 1}, {"answer": "সাগর", "tokens": ["সা", "গ", "র"], "clue": "লবণাক্ত পানির বিশাল জলরাশি।", "tag": "প্রকৃতি", "dir": "D", "r": 1, "c": 2, "num": 3}, {"answer": "নজরুল", "tokens": ["ন", "জ", "রু", "ল"], "clue": "বাংলাদেশের জাতীয় ও বিদ্রোহী কবি।", "tag": "সাহিত্য", "dir": "D", "r": 3, "c": 1, "num": 4}, {"answer": "ওমান", "tokens": ["ও", "মা", "ন"], "clue": "মধ্যপ্রাচ্যের একটি দেশ, রাজধানী মাস্কাট।", "tag": "বিশ্ব", "dir": "D", "r": 3, "c": 3, "num": 5}]}, {"title": "শব্দের খেলা • পর্ব 66", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 7, "cols": 7, "words": [{"answer": "হাদিস", "tokens": ["হা", "দি", "স"], "clue": "রাসুলুল্লাহ (সা.)-এর বাণী, কাজ ও মৌন সম্মতি।", "tag": "ইসলাম", "dir": "A", "r": 1, "c": 2, "num": 2}, {"answer": "বসন্ত", "tokens": ["ব", "স", "ন্ত"], "clue": "ঋতুরাজ হিসেবে পরিচিত বাংলা ষষ্ঠ ঋতু।", "tag": "সাধারণ", "dir": "A", "r": 2, "c": 4, "num": 4}, {"answer": "ইফতার", "tokens": ["ই", "ফ", "তা", "র"], "clue": "সূর্যাস্তের সময় রোজা ভঙ্গ করার খাবার।", "tag": "ইসলাম", "dir": "A", "r": 3, "c": 1, "num": 5}, {"answer": "চীন", "tokens": ["চী", "ন"], "clue": "মহাপ্রাচীরের জন্য খ্যাত পূর্ব এশিয়ার দেশ।", "tag": "বিশ্ব", "dir": "A", "r": 5, "c": 0, "num": 7}, {"answer": "সদকা", "tokens": ["স", "দ", "কা"], "clue": "আল্লাহর সন্তুষ্টির জন্য স্বেচ্ছায় দান।", "tag": "ইসলাম", "dir": "A", "r": 6, "c": 2, "num": 8}, {"answer": "দোহা", "tokens": ["দো", "হা"], "clue": "কাতারের রাজধানী শহর।", "tag": "বিশ্ব", "dir": "D", "r": 0, "c": 2, "num": 1}, {"answer": "সবর", "tokens": ["স", "ব", "র"], "clue": "কঠিন পরিস্থিতিতে ধৈর্য ধারণ করা।", "tag": "ইসলাম", "dir": "D", "r": 1, "c": 4, "num": 3}, {"answer": "ইরান", "tokens": ["ই", "রা", "ন"], "clue": "মধ্যপ্রাচ্যের প্রাচীন পারস্য সভ্যতার দেশ।", "tag": "বিশ্ব", "dir": "D", "r": 3, "c": 1, "num": 5}, {"answer": "তাওহিদ", "tokens": ["তা", "ও", "হি", "দ"], "clue": "আল্লাহর একত্ববাদে বিশ্বাস স্থাপন।", "tag": "ইসলাম", "dir": "D", "r": 3, "c": 3, "num": 6}]}, {"title": "শব্দের খেলা • পর্ব 73", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 6, "cols": 7, "words": [{"answer": "কবিতা", "tokens": ["ক", "বি", "তা"], "clue": "ছন্দময় ও ভাবপূর্ণ সাহিত্যরচনা।", "tag": "সাহিত্য", "dir": "A", "r": 0, "c": 1, "num": 1}, {"answer": "ফল", "tokens": ["ফ", "ল"], "clue": "গাছে জন্মানো পুষ্টিকর ও সুস্বাদু খাদ্য।", "tag": "সাধারণ", "dir": "A", "r": 1, "c": 0, "num": 2}, {"answer": "আশা", "tokens": ["আ", "শা"], "clue": "ভালো কিছুর প্রত্যাশা।", "tag": "নীতি", "dir": "A", "r": 1, "c": 4, "num": 3}, {"answer": "মসজিদ", "tokens": ["ম", "স", "জি", "দ"], "clue": "মুসলিমদের সম্মিলিত ইবাদতের স্থান।", "tag": "ইসলাম", "dir": "A", "r": 2, "c": 1, "num": 4}, {"answer": "মদিনা", "tokens": ["ম", "দি", "না"], "clue": "মসজিদে নববী অবস্থিত পবিত্র নগরী।", "tag": "ইসলাম", "dir": "A", "r": 3, "c": 4, "num": 6}, {"answer": "সাগর", "tokens": ["সা", "গ", "র"], "clue": "লবণাক্ত পানির বিশাল জলরাশি।", "tag": "প্রকৃতি", "dir": "A", "r": 4, "c": 0, "num": 8}, {"answer": "হজ", "tokens": ["হ", "জ"], "clue": "ইসলামের পঞ্চম স্তম্ভ ও মক্কায় পালনকৃত ইবাদত।", "tag": "ইসলাম", "dir": "A", "r": 5, "c": 5, "num": 9}, {"answer": "কলম", "tokens": ["ক", "ল", "ম"], "clue": "লেখার জন্য ব্যবহৃত নিত্যপ্রয়োজনীয় উপকরণ।", "tag": "সাধারণ", "dir": "D", "r": 0, "c": 1, "num": 1}, {"answer": "আদম", "tokens": ["আ", "দ", "ম"], "clue": "মানবজাতির আদি পিতা ও প্রথম নবী (আ.)।", "tag": "ইসলাম", "dir": "D", "r": 1, "c": 4, "num": 3}, {"answer": "সদর", "tokens": ["স", "দ", "র"], "clue": "জেলার মূল বা প্রধান এলাকা।", "tag": "বাংলাদেশ", "dir": "D", "r": 2, "c": 2, "num": 5}, {"answer": "নামাজ", "tokens": ["না", "মা", "জ"], "clue": "ইসলামের দ্বিতীয় স্তম্ভ ও প্রতিদিনের ফরজ ইবাদত।", "tag": "ইসলাম", "dir": "D", "r": 3, "c": 6, "num": 7}]}, {"title": "শব্দের খেলা • পর্ব 75", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 5, "cols": 7, "words": [{"answer": "কবিতা", "tokens": ["ক", "বি", "তা"], "clue": "ছন্দময় ও ভাবপূর্ণ সাহিত্যরচনা।", "tag": "সাহিত্য", "dir": "A", "r": 0, "c": 1, "num": 1}, {"answer": "ফল", "tokens": ["ফ", "ল"], "clue": "গাছে জন্মানো পুষ্টিকর ও সুস্বাদু খাদ্য।", "tag": "সাধারণ", "dir": "A", "r": 1, "c": 0, "num": 2}, {"answer": "মসজিদ", "tokens": ["ম", "স", "জি", "দ"], "clue": "মুসলিমদের সম্মিলিত ইবাদতের স্থান।", "tag": "ইসলাম", "dir": "A", "r": 2, "c": 1, "num": 5}, {"answer": "কাতার", "tokens": ["কা", "তা", "র"], "clue": "মধ্যপ্রাচ্যের গ্যাসসমৃদ্ধ উপসাগরীয় দেশ।", "tag": "বিশ্ব", "dir": "A", "r": 3, "c": 4, "num": 7}, {"answer": "নাটোর", "tokens": ["না", "টো", "র"], "clue": "কাঁচাগোল্লা ও উত্তরা গণভবনের জন্য খ্যাত জেলা।", "tag": "বাংলাদেশ", "dir": "A", "r": 4, "c": 0, "num": 8}, {"answer": "কলম", "tokens": ["ক", "ল", "ম"], "clue": "লেখার জন্য ব্যবহৃত নিত্যপ্রয়োজনীয় উপকরণ।", "tag": "সাধারণ", "dir": "D", "r": 0, "c": 1, "num": 1}, {"answer": "সদকা", "tokens": ["স", "দ", "কা"], "clue": "আল্লাহর সন্তুষ্টির জন্য স্বেচ্ছায় দান।", "tag": "ইসলাম", "dir": "D", "r": 1, "c": 4, "num": 3}, {"answer": "মিশর", "tokens": ["মি", "শ", "র"], "clue": "পিরামিড ও নীল নদের জন্য বিখ্যাত দেশ।", "tag": "বিশ্ব", "dir": "D", "r": 1, "c": 6, "num": 4}, {"answer": "সদর", "tokens": ["স", "দ", "র"], "clue": "জেলার মূল বা প্রধান এলাকা।", "tag": "বাংলাদেশ", "dir": "D", "r": 2, "c": 2, "num": 6}]}, {"title": "শব্দের খেলা • পর্ব 83", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 7, "cols": 7, "words": [{"answer": "বদর", "tokens": ["ব", "দ", "র"], "clue": "দ্বিতীয় হিজরিতে সংঘটিত ইসলামের প্রথম ঐতিহাসিক যুদ্ধ।", "tag": "ইসলাম", "dir": "A", "r": 0, "c": 4, "num": 1}, {"answer": "যমুনা", "tokens": ["য", "মু", "না"], "clue": "উত্তরাঞ্চলের বিশাল ও প্রশস্ত নদী।", "tag": "বাংলাদেশ", "dir": "A", "r": 1, "c": 0, "num": 2}, {"answer": "শাপলা", "tokens": ["শা", "প", "লা"], "clue": "বাংলাদেশের জাতীয় ফুল।", "tag": "বাংলাদেশ", "dir": "A", "r": 2, "c": 4, "num": 4}, {"answer": "নজরুল", "tokens": ["ন", "জ", "রু", "ল"], "clue": "বাংলাদেশের জাতীয় ও বিদ্রোহী কবি।", "tag": "সাহিত্য", "dir": "A", "r": 3, "c": 1, "num": 5}, {"answer": "তাওহিদ", "tokens": ["তা", "ও", "হি", "দ"], "clue": "আল্লাহর একত্ববাদে বিশ্বাস স্থাপন।", "tag": "ইসলাম", "dir": "A", "r": 5, "c": 0, "num": 6}, {"answer": "বরিশাল", "tokens": ["ব", "রি", "শা", "ল"], "clue": "ধান-নদী-খালের দেশ খ্যাত বিভাগীয় শহর।", "tag": "বাংলাদেশ", "dir": "D", "r": 0, "c": 4, "num": 1}, {"answer": "নামাজ", "tokens": ["না", "মা", "জ"], "clue": "ইসলামের দ্বিতীয় স্তম্ভ ও প্রতিদিনের ফরজ ইবাদত।", "tag": "ইসলাম", "dir": "D", "r": 1, "c": 2, "num": 3}, {"answer": "নরওয়ে", "tokens": ["ন", "র", "ও", "য়ে"], "clue": "যে ইউরোপীয় দেশ থেকে নোবেল শান্তি পুরস্কার দেওয়া হয়।", "tag": "বিশ্ব", "dir": "D", "r": 3, "c": 1, "num": 5}, {"answer": "দয়া", "tokens": ["দ", "য়া"], "clue": "অন্যের কষ্টে সহানুভূতিশীল হওয়ার গুণ।", "tag": "নীতি", "dir": "D", "r": 5, "c": 3, "num": 7}]}, {"title": "শব্দের খেলা • পর্ব 88", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 7, "cols": 6, "words": [{"answer": "আদম", "tokens": ["আ", "দ", "ম"], "clue": "মানবজাতির আদি পিতা ও প্রথম নবী (আ.)।", "tag": "ইসলাম", "dir": "A", "r": 0, "c": 0, "num": 1}, {"answer": "নরওয়ে", "tokens": ["ন", "র", "ও", "য়ে"], "clue": "যে ইউরোপীয় দেশ থেকে নোবেল শান্তি পুরস্কার দেওয়া হয়।", "tag": "বিশ্ব", "dir": "A", "r": 1, "c": 2, "num": 4}, {"answer": "মসজিদ", "tokens": ["ম", "স", "জি", "দ"], "clue": "মুসলিমদের সম্মিলিত ইবাদতের স্থান।", "tag": "ইসলাম", "dir": "A", "r": 3, "c": 1, "num": 5}, {"answer": "সবর", "tokens": ["স", "ব", "র"], "clue": "কঠিন পরিস্থিতিতে ধৈর্য ধারণ করা।", "tag": "ইসলাম", "dir": "A", "r": 5, "c": 0, "num": 8}, {"answer": "আকাশ", "tokens": ["আ", "কা", "শ"], "clue": "পৃথিবীর ওপর বিস্তৃত নীল শূন্যমণ্ডল।", "tag": "প্রকৃতি", "dir": "D", "r": 0, "c": 0, "num": 1}, {"answer": "মন", "tokens": ["ম", "ন"], "clue": "মানুষের অনুভূতি ও চিন্তার কেন্দ্র।", "tag": "সাধারণ", "dir": "D", "r": 0, "c": 2, "num": 2}, {"answer": "তাওহিদ", "tokens": ["তা", "ও", "হি", "দ"], "clue": "আল্লাহর একত্ববাদে বিশ্বাস স্থাপন।", "tag": "ইসলাম", "dir": "D", "r": 0, "c": 4, "num": 3}, {"answer": "সদর", "tokens": ["স", "দ", "র"], "clue": "জেলার মূল বা প্রধান এলাকা।", "tag": "বাংলাদেশ", "dir": "D", "r": 3, "c": 2, "num": 6}, {"answer": "বসন্ত", "tokens": ["ব", "স", "ন্ত"], "clue": "ঋতুরাজ হিসেবে পরিচিত বাংলা ষষ্ঠ ঋতু।", "tag": "সাধারণ", "dir": "D", "r": 4, "c": 0, "num": 7}]}, {"title": "শব্দের খেলা • পর্ব 92", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 7, "cols": 6, "words": [{"answer": "ইফতার", "tokens": ["ই", "ফ", "তা", "র"], "clue": "সূর্যাস্তের সময় রোজা ভঙ্গ করার খাবার।", "tag": "ইসলাম", "dir": "A", "r": 0, "c": 2, "num": 1}, {"answer": "ফল", "tokens": ["ফ", "ল"], "clue": "গাছে জন্মানো পুষ্টিকর ও সুস্বাদু খাদ্য।", "tag": "সাধারণ", "dir": "A", "r": 2, "c": 0, "num": 4}, {"answer": "মসজিদ", "tokens": ["ম", "স", "জি", "দ"], "clue": "মুসলিমদের সম্মিলিত ইবাদতের স্থান।", "tag": "ইসলাম", "dir": "A", "r": 3, "c": 1, "num": 5}, {"answer": "নরওয়ে", "tokens": ["ন", "র", "ও", "য়ে"], "clue": "যে ইউরোপীয় দেশ থেকে নোবেল শান্তি পুরস্কার দেওয়া হয়।", "tag": "বিশ্ব", "dir": "A", "r": 5, "c": 1, "num": 7}, {"answer": "তাওহিদ", "tokens": ["তা", "ও", "হি", "দ"], "clue": "আল্লাহর একত্ববাদে বিশ্বাস স্থাপন।", "tag": "ইসলাম", "dir": "D", "r": 0, "c": 4, "num": 2}, {"answer": "কলম", "tokens": ["ক", "ল", "ম"], "clue": "লেখার জন্য ব্যবহৃত নিত্যপ্রয়োজনীয় উপকরণ।", "tag": "সাধারণ", "dir": "D", "r": 1, "c": 1, "num": 3}, {"answer": "সদর", "tokens": ["স", "দ", "র"], "clue": "জেলার মূল বা প্রধান এলাকা।", "tag": "বাংলাদেশ", "dir": "D", "r": 3, "c": 2, "num": 6}, {"answer": "নদী", "tokens": ["ন", "দী"], "clue": "প্রাকৃতিক জলধারা যা সাগরে গিয়ে মেশে।", "tag": "প্রকৃতি", "dir": "D", "r": 5, "c": 1, "num": 7}, {"answer": "ওজু", "tokens": ["ও", "জু"], "clue": "নামাজের পূর্বে পবিত্রতা অর্জনের প্রক্রিয়া।", "tag": "ইসলাম", "dir": "D", "r": 5, "c": 3, "num": 8}]}, {"title": "শব্দের খেলা • পর্ব 104", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 6, "cols": 7, "words": [{"answer": "রিসালাত", "tokens": ["রি", "সা", "লা", "ত"], "clue": "নবী-রাসুলগণের প্রতি আল্লাহর বাণী পৌঁছে দেওয়ার দায়িত্ব।", "tag": "ইসলাম", "dir": "A", "r": 0, "c": 3, "num": 1}, {"answer": "ইফতার", "tokens": ["ই", "ফ", "তা", "র"], "clue": "সূর্যাস্তের সময় রোজা ভঙ্গ করার খাবার।", "tag": "ইসলাম", "dir": "A", "r": 2, "c": 1, "num": 4}, {"answer": "মন", "tokens": ["ম", "ন"], "clue": "মানুষের অনুভূতি ও চিন্তার কেন্দ্র।", "tag": "সাধারণ", "dir": "A", "r": 4, "c": 0, "num": 6}, {"answer": "বদর", "tokens": ["ব", "দ", "র"], "clue": "দ্বিতীয় হিজরিতে সংঘটিত ইসলামের প্রথম ঐতিহাসিক যুদ্ধ।", "tag": "ইসলাম", "dir": "A", "r": 5, "c": 2, "num": 7}, {"answer": "সাগর", "tokens": ["সা", "গ", "র"], "clue": "লবণাক্ত পানির বিশাল জলরাশি।", "tag": "প্রকৃতি", "dir": "D", "r": 0, "c": 4, "num": 2}, {"answer": "তওবা", "tokens": ["ত", "ও", "বা"], "clue": "গুনাহের পর অনুতপ্ত হয়ে আল্লাহর কাছে ক্ষমা প্রার্থনা।", "tag": "ইসলাম", "dir": "D", "r": 0, "c": 6, "num": 3}, {"answer": "ইরান", "tokens": ["ই", "রা", "ন"], "clue": "মধ্যপ্রাচ্যের প্রাচীন পারস্য সভ্যতার দেশ।", "tag": "বিশ্ব", "dir": "D", "r": 2, "c": 1, "num": 4}, {"answer": "তাওহিদ", "tokens": ["তা", "ও", "হি", "দ"], "clue": "আল্লাহর একত্ববাদে বিশ্বাস স্থাপন।", "tag": "ইসলাম", "dir": "D", "r": 2, "c": 3, "num": 5}, {"answer": "মক্কা", "tokens": ["ম", "ক্কা"], "clue": "পবিত্র কাবা শরীফ অবস্থিত নগরী।", "tag": "ইসলাম", "dir": "D", "r": 4, "c": 0, "num": 6}]}, {"title": "শব্দের খেলা • পর্ব 109", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 7, "cols": 7, "words": [{"answer": "আকাশ", "tokens": ["আ", "কা", "শ"], "clue": "পৃথিবীর ওপর বিস্তৃত নীল শূন্যমণ্ডল।", "tag": "প্রকৃতি", "dir": "A", "r": 1, "c": 1, "num": 2}, {"answer": "রোজা", "tokens": ["রো", "জা"], "clue": "রমজান মাসে সূর্যোদয় থেকে সূর্যাস্ত পর্যন্ত পানাহার থেকে বিরতি।", "tag": "ইসলাম", "dir": "A", "r": 2, "c": 0, "num": 3}, {"answer": "কবিতা", "tokens": ["ক", "বি", "তা"], "clue": "ছন্দময় ও ভাবপূর্ণ সাহিত্যরচনা।", "tag": "সাহিত্য", "dir": "A", "r": 2, "c": 4, "num": 4}, {"answer": "নজরুল", "tokens": ["ন", "জ", "রু", "ল"], "clue": "বাংলাদেশের জাতীয় ও বিদ্রোহী কবি।", "tag": "সাহিত্য", "dir": "A", "r": 3, "c": 1, "num": 5}, {"answer": "মদিনা", "tokens": ["ম", "দি", "না"], "clue": "মসজিদে নববী অবস্থিত পবিত্র নগরী।", "tag": "ইসলাম", "dir": "A", "r": 4, "c": 4, "num": 6}, {"answer": "বদর", "tokens": ["ব", "দ", "র"], "clue": "দ্বিতীয় হিজরিতে সংঘটিত ইসলামের প্রথম ঐতিহাসিক যুদ্ধ।", "tag": "ইসলাম", "dir": "A", "r": 6, "c": 4, "num": 8}, {"answer": "ঢাকা", "tokens": ["ঢা", "কা"], "clue": "গণপ্রজাতন্ত্রী বাংলাদেশের রাজধানী।", "tag": "বাংলাদেশ", "dir": "D", "r": 0, "c": 2, "num": 1}, {"answer": "আজান", "tokens": ["আ", "জা", "ন"], "clue": "নামাজের সময় হলে মুসল্লিদের আহ্বানের ঘোষণা।", "tag": "ইসলাম", "dir": "D", "r": 1, "c": 1, "num": 2}, {"answer": "কলম", "tokens": ["ক", "ল", "ম"], "clue": "লেখার জন্য ব্যবহৃত নিত্যপ্রয়োজনীয় উপকরণ।", "tag": "সাধারণ", "dir": "D", "r": 2, "c": 4, "num": 4}, {"answer": "নাটোর", "tokens": ["না", "টো", "র"], "clue": "কাঁচাগোল্লা ও উত্তরা গণভবনের জন্য খ্যাত জেলা।", "tag": "বাংলাদেশ", "dir": "D", "r": 4, "c": 6, "num": 7}]}, {"title": "শব্দের খেলা • পর্ব 112", "subtitle": "ইসলাম, বাংলাদেশ, বিশ্ব, বিজ্ঞান ও সাহিত্য", "rows": 6, "cols": 6, "words": [{"answer": "বই", "tokens": ["ব", "ই"], "clue": "জ্ঞান অর্জনের সবচেয়ে বিশ্বস্ত বন্ধু।", "tag": "সাহিত্য", "dir": "A", "r": 0, "c": 4, "num": 1}, {"answer": "ওজু", "tokens": ["ও", "জু"], "clue": "নামাজের পূর্বে পবিত্রতা অর্জনের প্রক্রিয়া।", "tag": "ইসলাম", "dir": "A", "r": 1, "c": 0, "num": 3}, {"answer": "কবিতা", "tokens": ["ক", "বি", "তা"], "clue": "ছন্দময় ও ভাবপূর্ণ সাহিত্যরচনা।", "tag": "সাহিত্য", "dir": "A", "r": 2, "c": 3, "num": 4}, {"answer": "নজরুল", "tokens": ["ন", "জ", "রু", "ল"], "clue": "বাংলাদেশের জাতীয় ও বিদ্রোহী কবি।", "tag": "সাহিত্য", "dir": "A", "r": 3, "c": 0, "num": 5}, {"answer": "মন", "tokens": ["ম", "ন"], "clue": "মানুষের অনুভূতি ও চিন্তার কেন্দ্র।", "tag": "সাধারণ", "dir": "A", "r": 4, "c": 3, "num": 6}, {"answer": "ইফতার", "tokens": ["ই", "ফ", "তা", "র"], "clue": "সূর্যাস্তের সময় রোজা ভঙ্গ করার খাবার।", "tag": "ইসলাম", "dir": "D", "r": 0, "c": 5, "num": 2}, {"answer": "ওমান", "tokens": ["ও", "মা", "ন"], "clue": "মধ্যপ্রাচ্যের একটি দেশ, রাজধানী মাস্কাট।", "tag": "বিশ্ব", "dir": "D", "r": 1, "c": 0, "num": 3}, {"answer": "কলম", "tokens": ["ক", "ল", "ম"], "clue": "লেখার জন্য ব্যবহৃত নিত্যপ্রয়োজনীয় উপকরণ।", "tag": "সাধারণ", "dir": "D", "r": 2, "c": 3, "num": 4}, {"answer": "নদী", "tokens": ["ন", "দী"], "clue": "প্রাকৃতিক জলধারা যা সাগরে গিয়ে মেশে।", "tag": "প্রকৃতি", "dir": "D", "r": 4, "c": 4, "num": 7}]}];
+
+      // Daily puzzle rotation anchored to Bangladesh Time (UTC+6)
+      const _nowUtcMs = Date.now();
+      const _bdNow = new Date(_nowUtcMs + 6 * 3600 * 1000);
+      const _dayIndex = Math.floor(_nowUtcMs / 86400000 + 6 / 24);
+      const PUZZLE = DAILY_PUZZLES[Math.abs(_dayIndex) % DAILY_PUZZLES.length];
+
+      if (new URLSearchParams(window.location.search).get('embed') === '1') {
+        const tb = document.getElementById('skTopbar');
+        if (tb) tb.style.display = 'none';
+      }
+
+      const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+      const BN_MONTHS = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+      const toBn = s => String(s).replace(/\d/g, d => BN_DIGITS[d]);
+      const keyOf = (r, c) => `${r},${c}`;
+
+      const cellSolution = {};
+      const cellUser = {};
+      const cellStatus = {};
+      const cellNumbers = {};
+      let activeWord = PUZZLE.words[0];
+      let activeCell = { r: activeWord.r, c: activeWord.c };
+      let activeTab = 'A';
+      let won = false;
+
+      const elBoard = document.getElementById('cwBoard');
+      const elAcross = document.getElementById('acrossList');
+      const elDown = document.getElementById('downList');
+      const tabAcross = document.getElementById('tabAcross');
+      const tabDown = document.getElementById('tabDown');
+      const elActiveBadge = document.getElementById('activeBadge');
+      const elActiveTag = document.getElementById('activeTagText');
+      const elActiveClue = document.getElementById('activeClueText');
+      const elDailyDate = document.getElementById('dailyDateText');
+      const elSolvedCount = document.getElementById('solvedCountText');
+      const elBarFill = document.getElementById('skBarFill');
+      const elToast = document.getElementById('toast');
+      const elWinModal = document.getElementById('winModal');
+      const elWinWords = document.getElementById('winWordsText');
+
+      const _ht = document.getElementById('skHeroTitle'); if (_ht) _ht.textContent = PUZZLE.title || 'শব্দের খেলা';
+      const _hs = document.getElementById('skHeroSub'); if (_hs) _hs.textContent = PUZZLE.subtitle || 'প্রতিদিন নতুন বাংলা শব্দের ছক';
+      if (elDailyDate) elDailyDate.textContent = `${toBn(_bdNow.getUTCDate())} ${BN_MONTHS[_bdNow.getUTCMonth()]} ${toBn(_bdNow.getUTCFullYear())}`;
+
+      let toastTimer = null;
+      function showToast(msg) {
+        if (toastTimer) clearTimeout(toastTimer);
+        elToast.textContent = msg;
+        elToast.classList.add('show');
+        toastTimer = setTimeout(() => elToast.classList.remove('show'), 2100);
+      }
+
+      function wordCells(w) {
+        const dr = w.dir === 'A' ? 0 : 1;
+        const dc = w.dir === 'A' ? 1 : 0;
+        const out = [];
+        for (let i = 0; i < w.tokens.length; i++) {
+          out.push({ r: w.r + dr * i, c: w.c + dc * i, token: w.tokens[i] });
+        }
+        return out;
+      }
+      function wordsAt(r, c) {
+        return PUZZLE.words.filter(w => wordCells(w).some(pt => pt.r === r && pt.c === c));
+      }
+      function isSolved(w) {
+        return wordCells(w).every(pt => (cellUser[keyOf(pt.r, pt.c)] || '') === pt.token);
+      }
+
+      function setTab(dir) {
+        activeTab = dir;
+        tabAcross.classList.toggle('active', dir === 'A');
+        tabDown.classList.toggle('active', dir === 'D');
+        elAcross.style.display = dir === 'A' ? 'grid' : 'none';
+        elDown.style.display = dir === 'D' ? 'grid' : 'none';
+      }
+
+      function initPuzzle() {
+        won = false;
+        PUZZLE.words.forEach(w => {
+          cellNumbers[keyOf(w.r, w.c)] = w.num;
+          wordCells(w).forEach(pt => {
+            const k = keyOf(pt.r, pt.c);
+            cellSolution[k] = pt.token;
+            cellUser[k] = '';
+            cellStatus[k] = '';
+          });
+        });
+        activeWord = PUZZLE.words[0];
+        activeCell = { r: activeWord.r, c: activeWord.c };
+        setTab(activeWord.dir);
+        elWinModal.classList.remove('open');
+        renderAll();
+      }
+
+      function selectWord(w) {
+        activeWord = w;
+        setTab(w.dir);
+        const cells = wordCells(w);
+        const firstEmpty = cells.find(pt => !cellUser[keyOf(pt.r, pt.c)]);
+        activeCell = firstEmpty ? { r: firstEmpty.r, c: firstEmpty.c } : { r: cells[0].r, c: cells[0].c };
+        renderAll();
+        const _cm = document.getElementById('cluesModal'); if (_cm) _cm.classList.remove('open');
+        focusActiveCell();
+      }
+
+      function focusActiveCell() {
+        if (!activeCell || !elBoard.querySelector) return;
+        const inp = elBoard.querySelector(`.cw-input[data-r="${activeCell.r}"][data-c="${activeCell.c}"]`);
+        if (inp) inp.focus();
+      }
+
+      function moveInWord(delta) {
+        if (!activeWord || !activeCell) return;
+        const cells = wordCells(activeWord);
+        const idx = cells.findIndex(pt => pt.r === activeCell.r && pt.c === activeCell.c);
+        const nextIdx = idx + delta;
+        if (nextIdx >= 0 && nextIdx < cells.length) {
+          activeCell = { r: cells[nextIdx].r, c: cells[nextIdx].c };
+          updateHighlights();
+        }
+      }
+
+      function updateHighlights() {
+        if (!elBoard.querySelectorAll) return;
+        const wordSet = new Set(activeWord ? wordCells(activeWord).map(pt => keyOf(pt.r, pt.c)) : []);
+        elBoard.querySelectorAll('.cw-input').forEach(inp => {
+          const r = Number(inp.dataset.r);
+          const c = Number(inp.dataset.c);
+          const k = keyOf(r, c);
+          const cell = inp.parentElement;
+          cell.classList.toggle('cw-in-word', wordSet.has(k));
+          cell.classList.toggle('cw-active', Boolean(activeCell && activeCell.r === r && activeCell.c === c));
+        });
+      }
+
+      function checkWin() {
+        const allOk = Object.keys(cellSolution).every(k => (cellUser[k] || '') === cellSolution[k]);
+        if (allOk && !won) {
+          won = true;
+          Object.keys(cellSolution).forEach(k => cellStatus[k] = 'correct');
+          elWinWords.textContent = `${toBn(PUZZLE.words.length)}টি`;
+          setTimeout(() => elWinModal.classList.add('open'), 250);
+        }
+      }
+
+      function renderBoard() {
+        elBoard.style.gridTemplateColumns = `repeat(${PUZZLE.cols}, 1fr)`;
+        elBoard.innerHTML = '';
+        const wordSet = new Set(activeWord ? wordCells(activeWord).map(pt => keyOf(pt.r, pt.c)) : []);
+
+        for (let r = 0; r < PUZZLE.rows; r++) {
+          for (let c = 0; c < PUZZLE.cols; c++) {
+            const k = keyOf(r, c);
+            const div = document.createElement('div');
+            if (!(k in cellSolution)) {
+              div.className = 'cw-cell cw-block';
+              elBoard.appendChild(div);
+              continue;
+            }
+            div.className = 'cw-cell cw-open';
+            if (wordSet.has(k)) div.classList.add('cw-in-word');
+            if (activeCell && activeCell.r === r && activeCell.c === c) div.classList.add('cw-active');
+            if (cellStatus[k] === 'correct') div.classList.add('cw-correct');
+            else if (cellStatus[k] === 'wrong') div.classList.add('cw-wrong');
+            else if (cellStatus[k] === 'revealed') div.classList.add('cw-revealed');
+
+            if (cellNumbers[k]) {
+              const num = document.createElement('span');
+              num.className = 'cw-num';
+              num.textContent = toBn(cellNumbers[k]);
+              div.appendChild(num);
+            }
+
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.className = 'cw-input';
+            inp.autocomplete = 'off';
+            inp.spellcheck = false;
+            inp.dataset.r = String(r);
+            inp.dataset.c = String(c);
+            inp.value = cellUser[k] || '';
+            inp.setAttribute('aria-label', `ঘর ${toBn(r + 1)},${toBn(c + 1)}`);
+
+            inp.addEventListener('mousedown', () => {
+              if (activeCell && activeCell.r === r && activeCell.c === c) {
+                const matches = wordsAt(r, c);
+                if (matches.length > 1) {
+                  activeWord = matches.find(w => w !== activeWord) || matches[0];
+                  setTab(activeWord.dir);
+                  updateHighlights();
+                  renderClueBar();
+                  renderClueLists();
+                }
+              }
+            });
+            inp.addEventListener('focus', () => {
+              const matches = wordsAt(r, c);
+              if (matches.length > 0 && !matches.includes(activeWord)) {
+                activeWord = matches[0];
+                setTab(activeWord.dir);
+              }
+              activeCell = { r, c };
+              updateHighlights();
+              renderClueBar();
+              renderClueLists();
+            });
+            inp.addEventListener('input', () => {
+              if (won) { inp.value = cellUser[k] || ''; return; }
+              cellUser[k] = inp.value.trim();
+              cellStatus[k] = '';
+              div.classList.remove('cw-correct', 'cw-wrong', 'cw-revealed');
+              checkWin();
+              renderClueLists();
+            });
+            inp.addEventListener('keydown', (e) => {
+              if (won) return;
+              if (e.key === 'Enter' || e.key === 'Tab' || e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                e.preventDefault(); moveInWord(1); focusActiveCell();
+              } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || (e.key === 'Backspace' && inp.value === '')) {
+                e.preventDefault(); moveInWord(-1); focusActiveCell();
+              }
+            });
+
+            div.appendChild(inp);
+            div.addEventListener('click', () => inp.focus());
+            elBoard.appendChild(div);
+          }
+        }
+      }
+
+      function renderClueBar() {
+        if (!activeWord) return;
+        if (elActiveBadge) elActiveBadge.textContent = `${toBn(activeWord.num)}${activeWord.dir === 'A' ? '→' : '↓'}`;
+        if (elActiveTag) elActiveTag.textContent = activeWord.tag || '';
+        const _di = document.getElementById('activeDirIcon'); if (_di) { _di.textContent = activeWord.dir === 'A' ? '→' : '↓'; _di.title = activeWord.dir === 'A' ? 'পাশাপাশি (বাঁ থেকে ডানে)' : 'উপর-নিচ'; }
+        elActiveClue.textContent = activeWord.clue;
+      }
+
+      function renderClueLists() {
+        const buildRow = (w) => {
+          const row = document.createElement('div');
+          row.className = `clue-row${activeWord === w ? ' active' : ''}${isSolved(w) ? ' solved' : ''}`;
+          const num = document.createElement('span');
+          num.className = 'clue-num';
+          num.textContent = toBn(w.num) + (w.dir === 'A' ? '→' : '↓');
+          num.style.minWidth = '34px';
+          const lbl = document.createElement('span');
+          lbl.className = 'clue-label';
+          lbl.textContent = w.clue;
+          row.appendChild(num);
+          row.appendChild(lbl);
+          row.addEventListener('click', () => selectWord(w));
+          return row;
+        };
+        elAcross.innerHTML = '';
+        PUZZLE.words.filter(w => w.dir === 'A').forEach(w => elAcross.appendChild(buildRow(w)));
+        elDown.innerHTML = '';
+        PUZZLE.words.filter(w => w.dir === 'D').forEach(w => elDown.appendChild(buildRow(w)));
+
+        const solved = PUZZLE.words.filter(isSolved).length;
+        if (elSolvedCount) elSolvedCount.textContent = `${toBn(solved)}/${toBn(PUZZLE.words.length)}`;
+        if (elBarFill) elBarFill.style.width = `${Math.round((solved / PUZZLE.words.length) * 100)}%`;
+      }
+
+      function renderAll() {
+        renderClueBar();
+        renderBoard();
+        renderClueLists();
+      }
+
+      tabAcross.addEventListener('click', () => setTab('A'));
+      tabDown.addEventListener('click', () => setTab('D'));
+      document.getElementById('btnPrevClue')?.addEventListener('click', () => {
+        const idx = PUZZLE.words.indexOf(activeWord);
+        selectWord(PUZZLE.words[(idx - 1 + PUZZLE.words.length) % PUZZLE.words.length]);
+      });
+      document.getElementById('btnNextClue')?.addEventListener('click', () => {
+        const idx = PUZZLE.words.indexOf(activeWord);
+        selectWord(PUZZLE.words[(idx + 1) % PUZZLE.words.length]);
+      });
+      document.getElementById('btnInlineCheck')?.addEventListener('click', () => {
+        let ok = true;
+        wordCells(activeWord).forEach(pt => {
+          const k = keyOf(pt.r, pt.c);
+          if (!cellUser[k]) { cellStatus[k] = ''; ok = false; }
+          else if (cellUser[k] === pt.token) cellStatus[k] = 'correct';
+          else { cellStatus[k] = 'wrong'; ok = false; }
+        });
+        showToast(ok ? 'শব্দটি সঠিক হয়েছে!' : 'লাল ঘরগুলো আবার দেখুন');
+        checkWin();
+        renderAll();
+      });
+      document.getElementById('btnCheckAll')?.addEventListener('click', () => {
+        let wrong = 0, empty = 0;
+        Object.keys(cellSolution).forEach(k => {
+          if (!cellUser[k]) { cellStatus[k] = ''; empty++; }
+          else if (cellUser[k] === cellSolution[k]) cellStatus[k] = 'correct';
+          else { cellStatus[k] = 'wrong'; wrong++; }
+        });
+        if (wrong === 0 && empty === 0) checkWin();
+        else showToast(`${toBn(wrong)}টি ভুল, ${toBn(empty)}টি খালি`);
+        renderAll();
+      });
+      document.getElementById('btnHintCell')?.addEventListener('click', () => {
+        if (!activeCell || won) return;
+        const k = keyOf(activeCell.r, activeCell.c);
+        if (!(k in cellSolution)) return;
+        cellUser[k] = cellSolution[k];
+        cellStatus[k] = 'revealed';
+        showToast('সঠিক অক্ষর বসিয়ে দেওয়া হয়েছে');
+        checkWin();
+        renderAll();
+      });
+      document.getElementById('btnResetInline').addEventListener('click', () => {
+        initPuzzle();
+        showToast('নতুন করে শুরু হয়েছে');
+      });
+      document.getElementById('btnPlayAgain').addEventListener('click', initPuzzle);
+
+
+      const elCluesModal = document.getElementById('cluesModal');
+      document.getElementById('btnOpenClues')?.addEventListener('click', () => {
+        if (elCluesModal) {
+          setTab(activeWord?.dir || 'A');
+          elCluesModal.classList.add('open');
+        }
+      });
+      document.getElementById('btnCloseClues')?.addEventListener('click', () => {
+        if (elCluesModal) elCluesModal.classList.remove('open');
+      });
+      elCluesModal?.addEventListener('click', (e) => {
+        if (e.target === elCluesModal) elCluesModal.classList.remove('open');
+      });
+
+      initPuzzle();
+    })();
+  </script>
+</body>
+</html>
