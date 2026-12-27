@@ -893,7 +893,7 @@
     </header>
 
     <!-- Pure White Open Lesson Body -->
-    <main class="flex-1 w-full max-w-[520px] mx-auto px-5 pt-3 pb-28 flex flex-col gap-4">
+    <main class="flex-1 w-full max-w-[520px] mx-auto px-5 pt-3 pb-8 flex flex-col gap-4">
       <div class="space-y-1">
         <div id="lmsBreadcrumb" class="hidden" aria-hidden="true"></div>
         <div class="flex items-center justify-between gap-2">
@@ -911,15 +911,15 @@
       </div>
     </main>
 
-    <!-- Sticky Bottom Stepper Footer -->
-    <footer id="bottomNavBar" class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-sm border-t border-slate-100">
-      <div class="max-w-[520px] mx-auto px-4 py-3 flex items-center justify-between gap-3">
-        <button id="prevCardBtn" type="button" onclick="prevTopicOrPart()" class="h-11 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition flex items-center gap-1.5 shrink-0">
+    <!-- Simple Bottom Stepper Footer -->
+    <footer id="bottomNavBar" class="w-full mt-6 border-t border-slate-100">
+      <div class="max-w-[520px] mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+        <button id="prevCardBtn" type="button" onclick="prevTopicOrPart()" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-emerald-700 hover:bg-slate-50 text-xs font-semibold transition flex items-center gap-1 shrink-0">
           <span>←</span>
           <span>আগের</span>
         </button>
-        <span id="bottomCounter" class="text-[11px] font-bold text-slate-400 truncate"></span>
-        <button id="nextCardBtn" type="button" onclick="nextTopicOrPart()" class="h-11 flex-1 max-w-[180px] px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-bold transition flex items-center justify-center gap-1.5">
+        <span id="bottomCounter" class="text-xs font-medium text-slate-400 tabular-nums"></span>
+        <button id="nextCardBtn" type="button" onclick="nextTopicOrPart()" class="px-3 py-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition flex items-center gap-1 shrink-0">
           <span>পরবর্তী</span>
           <span>→</span>
         </button>
@@ -4637,6 +4637,43 @@
     speakArabic(cleanText, null, null, true);
   }
 
+  
+  let __qcomAudio = null;
+  
+  async function fetchQuranComUthmani(surah, ayah) {
+    try {
+      const r = await fetch(`https://api.quran.com/api/v4/quran/verses/uthmani?verse_key=${surah}:${ayah}`);
+      if (!r.ok) return null;
+      const d = await r.json();
+      const v = d && d.verses && d.verses[0] && d.verses[0].text_uthmani;
+      return v ? v.replace(/[\u06E1\u065B\u06DF]/g, '\u0652') : null;
+    } catch (e) { return null; }
+  }
+  window.fetchQuranComUthmani = fetchQuranComUthmani;
+
+  async function playQuranComAyah(surah, ayah, btnEl) {
+    try {
+      if (__qcomAudio) { __qcomAudio.pause(); __qcomAudio = null; }
+      if (btnEl) btnEl.classList.add('speaking-btn');
+      const r = await fetch(`https://api.quran.com/api/v4/recitations/7/by_ayah/${surah}:${ayah}`);
+      if (!r.ok) throw new Error('qcom fail');
+      const d = await r.json();
+      const rel = d && d.audio_files && d.audio_files[0] && d.audio_files[0].url;
+      if (!rel) throw new Error('no audio url');
+      const url = rel.startsWith('http') ? rel : ('https://verses.quran.com/' + rel.replace(/^\/+/, ''));
+      const audio = new Audio(url);
+      __qcomAudio = audio;
+      audio.onended = () => { if (btnEl) btnEl.classList.remove('speaking-btn'); };
+      audio.onerror = () => { if (btnEl) btnEl.classList.remove('speaking-btn'); };
+      await audio.play();
+      return true;
+    } catch (e) {
+      if (btnEl) btnEl.classList.remove('speaking-btn');
+      return false;
+    }
+  }
+  window.playQuranComAyah = playQuranComAyah;
+
   function speakArabic(text, el, onDone, keepWalk) {
     try {
       if (!keepWalk) clearWalkingStates();
@@ -4645,7 +4682,7 @@
         return;
       }
       window.speechSynthesis.cancel();
-      const normalized = String(text).replace(/ـ/g, '').replace(/[\u06E1\u065B]/g, '\u0652').trim();
+      const normalized = String(text).replace(/ـ/g, '').replace(/[\u06E1\u065B\u06DF]/g, '\u0652').trim();
       if (!normalized) {
         if (onDone) onDone();
         return;
@@ -5224,7 +5261,8 @@
     try {
       const map = JSON.parse(localStorage.getItem('qs_page_scores_v1') || '{}') || {};
       const val = Math.round(totalOutOf20 * 10) / 10;
-      map[scoreKey] = val;
+      const prevBest = Number(map[scoreKey] || 0);
+      map[scoreKey] = Math.max(prevBest, val);
       localStorage.setItem('qs_page_scores_v1', JSON.stringify(map));
       if (typeof renderMiniPageRounds === 'function') renderMiniPageRounds();
     } catch (e) {}
@@ -5500,6 +5538,13 @@
   }
 
   function startPronRec(idx) {
+    try {
+      if (window.AndroidApp && typeof window.AndroidApp.requestMicPermission === 'function') {
+        window.AndroidApp.requestMicPermission();
+      } else if (window.parent && window.parent.AndroidApp && typeof window.parent.AndroidApp.requestMicPermission === 'function') {
+        window.parent.AndroidApp.requestMicPermission();
+      }
+    } catch (e) {}
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const st = window.__examState;
     if (!SR) {
