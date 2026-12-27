@@ -120,6 +120,8 @@ perms = [
     "android.permission.INTERNET",
     "android.permission.ACCESS_NETWORK_STATE",
     "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECORD_AUDIO",
+    "android.permission.MODIFY_AUDIO_SETTINGS",
     "android.permission.VIBRATE",
     "android.permission.WAKE_LOCK",
     "android.permission.FOREGROUND_SERVICE",
@@ -525,7 +527,24 @@ public class MainActivity extends BridgeActivity {
             ws.setDomStorageEnabled(true);
             ws.setDatabaseEnabled(true);
             ws.setMediaPlaybackRequiresUserGesture(false);
-            ws.setCacheMode(WebSettings.LOAD_DEFAULT);
+                        ws.setCacheMode(WebSettings.LOAD_DEFAULT);
+            wv.setWebChromeClient(new android.webkit.WebChromeClient() {
+                @Override
+                public void onPermissionRequest(final android.webkit.PermissionRequest request) {
+                    runOnUiThread(() -> {
+                        try {
+                            if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
+                                    != PackageManager.PERMISSION_GRANTED) {
+                                ActivityCompat.requestPermissions(MainActivity.this,
+                                        new String[]{Manifest.permission.RECORD_AUDIO}, 102);
+                            }
+                            request.grant(request.getResources());
+                        } catch (Exception ignored) {
+                            try { request.deny(); } catch (Exception ignored2) {}
+                        }
+                    });
+                }
+            });
             wv.addJavascriptInterface(new AndroidAppBridge(), "AndroidApp");
         }
     }
@@ -544,6 +563,16 @@ public class MainActivity extends BridgeActivity {
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().resumeTimers();
         }
+    }
+
+    private void requestMicPermission() {
+        try {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this,
+                        new String[]{Manifest.permission.RECORD_AUDIO}, 102);
+            }
+        } catch (Exception ignored) {}
     }
 
     private void requestNotifPermission() {
@@ -768,6 +797,11 @@ public class MainActivity extends BridgeActivity {
                 }
             }
             return "";
+        }
+
+        @JavascriptInterface
+        public void requestMicPermission() {
+            runOnUiThread(() -> MainActivity.this.requestMicPermission());
         }
 
         @JavascriptInterface
