@@ -1,4 +1,4 @@
-const APP_CACHE = 'boithokkhana-app-v51';
+const APP_CACHE = 'boithokkhana-app-v57';
 const PDF_CACHE = 'boithokkhana-pdf-v2';
 const CORE_ASSETS = ['./', './index.html', './quran.html', './books.html', './flashcards.html', './tv.html', './saved.html', './shobderkhela.html', './manifest.json', './icon-192.png', './icon-512.png'];
 

@@ -1461,6 +1461,9 @@
     border-color: #059669 !important;
   }
 </style>
+
+  
+
 </head>
 <body class="lms-body min-h-screen flex flex-col overflow-x-hidden bg-white">
 
@@ -6502,5 +6505,58 @@
   }
 })();
 </script>
+
+  <script id="v56-qf-qurani-connectors">
+  // Quran Foundation Content API v4 connector (requires OAuth2 x-auth-token & x-client-id in production)
+  window.QF_API = {
+    baseUrl: 'https://api.quran.foundation/content/api/v4',
+    async fetchVerseBn(verseKey) {
+      const clientId = localStorage.getItem('qf_client_id') || '';
+      const authToken = localStorage.getItem('qf_auth_token') || '';
+      if (!clientId || !authToken || !navigator.onLine) return null;
+      try {
+        const res = await fetch(
+          `${this.baseUrl}/verses/by_key/${encodeURIComponent(verseKey)}?words=true&language=bn&fields=text_uthmani`,
+          { headers: { 'x-client-id': clientId, 'x-auth-token': authToken } }
+        );
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (e) {
+        return null;
+      }
+    }
+  };
+
+  // Qurani.ai QRC Streaming WebSocket connector (wss://api.qurani.ai/v2, requires NABR_API_KEY)
+  window.QURANI_QRC = {
+    wsUrl: 'wss://api.qurani.ai/v2',
+    offlineUrl: 'https://api.qurani.ai/gw/qrc/offline',
+    ws: null,
+    isConfigured() {
+      return !!(localStorage.getItem('qurani_api_key') || '');
+    },
+    connect(onMessage, onError) {
+      const key = localStorage.getItem('qurani_api_key') || '';
+      if (!key || !navigator.onLine) return null;
+      try {
+        const ws = new WebSocket(`${this.wsUrl}?api_key=${encodeURIComponent(key)}`);
+        ws.onmessage = (ev) => {
+          try { if (onMessage) onMessage(JSON.parse(ev.data)); } catch (e) {}
+        };
+        ws.onerror = (err) => { if (onError) onError(err); };
+        this.ws = ws;
+        return ws;
+      } catch (e) {
+        if (onError) onError(e);
+        return null;
+      }
+    },
+    close() {
+      try { if (this.ws) this.ws.close(); } catch (e) {}
+      this.ws = null;
+    }
+  };
+  </script>
+
 </body>
 </html>
