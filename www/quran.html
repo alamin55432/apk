@@ -6558,5 +6558,105 @@
   };
   </script>
 
+
+  <script id="v59-exam-api">
+  window.QURAN_EXAM_API = {
+    getBaseUrl() {
+      return (localStorage.getItem('exam_api_url') || '/api/quran-exam').trim();
+    },
+    async fetchExam(topic, count = 10) {
+      if (!navigator.onLine) return null;
+      try {
+        const base = this.getBaseUrl();
+        const sep = base.includes('?') ? '&' : '?';
+        const res = await fetch(`${base}${sep}topic=${encodeURIComponent(topic || '')}&count=${encodeURIComponent(count)}`);
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (e) {
+        return null;
+      }
+    }
+  };
+  </script>
+
+
+  <script id="v61-unified-quran-api">
+  window.QURAN_UNIFIED_API = {
+    async fetchAyah(verseKey) {
+      if (!navigator.onLine || !verseKey) return null;
+      // 1) Quran Foundation Content API v4 (if API credentials configured)
+      if (window.QF_API && typeof window.QF_API.fetchVerseBn === 'function') {
+        try {
+          const qf = await window.QF_API.fetchVerseBn(verseKey);
+          if (qf && qf.verse) {
+            return {
+              source: 'quran.foundation',
+              key: verseKey,
+              arabic: qf.verse.text_uthmani || '',
+              bn: (qf.verse.words || []).map(w => (w.translation && w.translation.text) || '').filter(Boolean).join(' '),
+              words: qf.verse.words || [],
+              audio: ''
+            };
+          }
+        } catch (e) {}
+      }
+      // 2) Free Public Fallback #1: AlQuran Cloud API (no API key required — Arabic + Bengali + Alafasy audio)
+      try {
+        const res = await fetch(`https://api.alquran.cloud/v1/ayah/${encodeURIComponent(verseKey)}/editions/quran-uthmani,bn.bengali,ar.alafasy`);
+        if (res.ok) {
+          const json = await res.json();
+          const eds = Array.isArray(json && json.data) ? json.data : [];
+          const ar = eds.find(e => e.edition && e.edition.identifier === 'quran-uthmani') || eds[0];
+          const bn = eds.find(e => e.edition && e.edition.identifier === 'bn.bengali');
+          const au = eds.find(e => e.edition && e.edition.identifier === 'ar.alafasy');
+          if (ar && ar.text) {
+            return {
+              source: 'alquran.cloud',
+              key: verseKey,
+              arabic: ar.text,
+              bn: (bn && bn.text) || '',
+              audio: (au && au.audio) || '',
+              words: []
+            };
+          }
+        }
+      } catch (e) {}
+      // 3) Free Public Fallback #2: QuranHub API
+      try {
+        const r2 = await fetch(`https://api.quranhub.com/v1/ayah/${encodeURIComponent(verseKey)}`);
+        if (r2.ok) {
+          const j2 = await r2.json();
+          if (j2 && j2.data) {
+            return {
+              source: 'quranhub.com',
+              key: verseKey,
+              arabic: j2.data.text || '',
+              bn: '',
+              audio: '',
+              words: []
+            };
+          }
+        }
+      } catch (e) {}
+      return null;
+    },
+    async playAyahAudio(verseKey) {
+      const data = await this.fetchAyah(verseKey);
+      if (data && data.audio) {
+        const a = new Audio(data.audio);
+        a.play().catch(() => {});
+        return data;
+      }
+      return data;
+    },
+    externalReferences: {
+      tilawa: 'https://tilawa.ai/en/',
+      alketab: 'https://alketab.app/en/',
+      alquranCloud: 'https://alquran.cloud/api',
+      quranhub: 'https://quranhub.com/'
+    }
+  };
+  </script>
+
 </body>
 </html>
